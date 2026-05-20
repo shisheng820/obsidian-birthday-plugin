@@ -7,6 +7,7 @@ export interface BirthdayEntry {
   calendarType: 'gregorian' | 'lunar';
   notes: string;
   createdAt: number;
+  pinned?: boolean;
 }
 
 export interface BirthdayPluginSettings {

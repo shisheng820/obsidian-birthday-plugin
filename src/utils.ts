@@ -127,6 +127,10 @@ export function generateId(): string {
  */
 export function sortByUpcomingBirthday(entries: BirthdayEntry[]): BirthdayEntry[] {
   return [...entries].sort((a, b) => {
+    // Pinned entries first
+    if (a.pinned && !b.pinned) return -1;
+    if (!a.pinned && b.pinned) return 1;
+    // Then by upcoming birthday
     const daysA = getDaysUntilNextBirthday(a) ?? 9999;
     const daysB = getDaysUntilNextBirthday(b) ?? 9999;
     return daysA - daysB;

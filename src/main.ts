@@ -72,6 +72,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         calendarType,
         notes,
         createdAt: Date.now(),
+        pinned: cols[6]?.trim().toLowerCase() === 'yes' ? true : undefined,
       });
     }
   }
@@ -84,14 +85,14 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
  */
 function generateBirthdayTable(entries: BirthdayEntry[]): string {
   const lines: string[] = [];
-  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 |');
-  lines.push('| --- | --- | --- | --- | --- | --- |');
+  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 |');
+  lines.push('| --- | --- | --- | --- | --- | --- | --- |');
 
   for (const entry of entries) {
     const typeLabel = entry.calendarType === 'lunar' ? '农历' : '公历';
     const yearStr = entry.birthYear ? String(entry.birthYear) : '';
     const notes = entry.notes || '';
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} |`);
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} |`);
   }
 
   return lines.join('\n');

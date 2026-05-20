@@ -183,6 +183,18 @@ export class BirthdayDashboardView extends ItemView {
       new Notice(`已删除 ${entry.name} 的生日记录`);
     });
 
+    // Pin/Unpin button
+    const pinBtn = actions.createEl('button', {
+      cls: `birthday-action-btn pin ${entry.pinned ? 'is-pinned' : ''}`,
+    });
+    setIcon(pinBtn, entry.pinned ? 'pin' : 'pin-off');
+    pinBtn.setAttribute('aria-label', entry.pinned ? '取消置顶' : '置顶');
+    pinBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      entry.pinned = entry.pinned ? undefined : true;
+      this.writeAndRefresh();
+    });
+
     const bottomRow = card.createDiv({ cls: 'birthday-entry-bottom' });
     bottomRow.createEl('span', {
       text: `${dateStr}${ageDisplay}`,

@@ -744,6 +744,10 @@ function generateId() {
 function sortByUpcomingBirthday(entries) {
   return [...entries].sort((a, b) => {
     var _a, _b;
+    if (a.pinned && !b.pinned)
+      return -1;
+    if (!a.pinned && b.pinned)
+      return 1;
     const daysA = (_a = getDaysUntilNextBirthday(a)) != null ? _a : 9999;
     const daysB = (_b = getDaysUntilNextBirthday(b)) != null ? _b : 9999;
     return daysA - daysB;
@@ -1012,6 +1016,16 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       this.writeAndRefresh();
       new import_obsidian3.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
     });
+    const pinBtn = actions.createEl("button", {
+      cls: `birthday-action-btn pin ${entry.pinned ? "is-pinned" : ""}`
+    });
+    (0, import_obsidian3.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
+    pinBtn.setAttribute("aria-label", entry.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
+    pinBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      entry.pinned = entry.pinned ? void 0 : true;
+      this.writeAndRefresh();
+    });
     const bottomRow = card.createDiv({ cls: "birthday-entry-bottom" });
     bottomRow.createEl("span", {
       text: `${dateStr}${ageDisplay}`,
@@ -1054,6 +1068,7 @@ function generateId2() {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
 }
 function parseBirthdayTable(content) {
+  var _a;
   const lines = content.split("\n");
   const entries = [];
   let inTable = false;
@@ -1089,7 +1104,8 @@ function parseBirthdayTable(content) {
         day,
         calendarType,
         notes,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        pinned: ((_a = cols[6]) == null ? void 0 : _a.trim().toLowerCase()) === "yes" ? true : void 0
       });
     }
   }
@@ -1097,13 +1113,13 @@ function parseBirthdayTable(content) {
 }
 function generateBirthdayTable(entries) {
   const lines = [];
-  lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 |");
-  lines.push("| --- | --- | --- | --- | --- | --- |");
+  lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 | \u7F6E\u9876 |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
   for (const entry of entries) {
     const typeLabel = entry.calendarType === "lunar" ? "\u519C\u5386" : "\u516C\u5386";
     const yearStr = entry.birthYear ? String(entry.birthYear) : "";
     const notes = entry.notes || "";
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} |`);
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? "yes" : ""} |`);
   }
   return lines.join("\n");
 }

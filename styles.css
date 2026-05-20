@@ -245,6 +245,21 @@
   margin-top: 16px;
 }
 
+/* Pin button */
+.birthday-action-btn.pin svg {
+  width: 16px;
+  height: 16px;
+}
+
+.birthday-action-btn.pin.is-pinned {
+  opacity: 1;
+  color: var(--interactive-accent);
+}
+
+.birthday-action-btn.pin.is-pinned:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
 /* ========== Modal ========== */
 .birthday-modal-form {
   padding: 8px 0;
