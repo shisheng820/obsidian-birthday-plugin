@@ -1,0 +1,10 @@
+{
+  "id": "birthday-plugin",
+  "name": "Birthday Tracker",
+  "version": "1.0.0",
+  "minAppVersion": "0.15.0",
+  "description": "Track friends' birthdays with Gregorian & Lunar calendar support and countdown panel",
+  "author": "",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}
