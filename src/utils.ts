@@ -7,17 +7,17 @@ import type { BirthdayEntry } from './types';
  */
 export function getDaysUntilNextBirthday(entry: BirthdayEntry): number | null {
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
   let targetDate: Date | null = null;
 
   if (entry.calendarType === 'gregorian') {
     // Try this year's date
-    targetDate = new Date(today.getFullYear(), entry.month - 1, entry.day);
+    targetDate = new Date(Date.UTC(today.getUTCFullYear(), entry.month - 1, entry.day));
 
     // If already passed this year, try next year
     if (targetDate < today) {
-      targetDate = new Date(today.getFullYear() + 1, entry.month - 1, entry.day);
+      targetDate = new Date(Date.UTC(today.getUTCFullYear() + 1, entry.month - 1, entry.day));
     }
   } else {
     // Lunar calendar: convert this year's lunar date to solar
@@ -87,13 +87,13 @@ export function formatBirthdayDate(entry: BirthdayEntry): string {
 export function getAge(entry: BirthdayEntry): number | null {
   if (!entry.birthYear) return null;
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
   let age = now.getFullYear() - entry.birthYear;
 
   if (entry.calendarType === 'gregorian') {
     // Check if this year's birthday has passed
-    const thisYearBirthday = new Date(now.getFullYear(), entry.month - 1, entry.day);
+    const thisYearBirthday = new Date(Date.UTC(now.getFullYear(), entry.month - 1, entry.day));
     if (thisYearBirthday > today) {
       age--;
     }

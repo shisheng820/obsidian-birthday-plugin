@@ -636,12 +636,12 @@ function resolveSegmentIndex(info, month, isLeap) {
 // src/utils.ts
 function getDaysUntilNextBirthday(entry) {
   const now = /* @__PURE__ */ new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   let targetDate = null;
   if (entry.calendarType === "gregorian") {
-    targetDate = new Date(today.getFullYear(), entry.month - 1, entry.day);
+    targetDate = new Date(Date.UTC(today.getUTCFullYear(), entry.month - 1, entry.day));
     if (targetDate < today) {
-      targetDate = new Date(today.getFullYear() + 1, entry.month - 1, entry.day);
+      targetDate = new Date(Date.UTC(today.getUTCFullYear() + 1, entry.month - 1, entry.day));
     }
   } else {
     try {
@@ -717,10 +717,10 @@ function getAge(entry) {
   if (!entry.birthYear)
     return null;
   const now = /* @__PURE__ */ new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   let age = now.getFullYear() - entry.birthYear;
   if (entry.calendarType === "gregorian") {
-    const thisYearBirthday = new Date(now.getFullYear(), entry.month - 1, entry.day);
+    const thisYearBirthday = new Date(Date.UTC(now.getFullYear(), entry.month - 1, entry.day));
     if (thisYearBirthday > today) {
       age--;
     }
@@ -1264,13 +1264,11 @@ ${newTable}
     }
   }
   async refreshView() {
+    if (!this.view) {
+      this.initView();
+    }
     if (this.view) {
       await this.view.onFileChanged();
-    } else {
-      this.initView();
-      if (this.view) {
-        await this.view.onFileChanged();
-      }
     }
   }
 };

@@ -262,13 +262,11 @@ export default class BirthdayPlugin extends Plugin {
   }
 
   private async refreshView(): Promise<void> {
+    if (!this.view) {
+      this.initView();
+    }
     if (this.view) {
       await this.view.onFileChanged();
-    } else {
-      this.initView();
-      if (this.view) {
-        await this.view.onFileChanged();
-      }
     }
   }
 }
