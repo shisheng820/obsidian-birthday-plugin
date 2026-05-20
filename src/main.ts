@@ -1,4 +1,4 @@
-import { Plugin, Notice, addIcon, TFile, parseYaml, stringifyYaml, normalizePath } from 'obsidian';
+import { Plugin, Notice, addIcon, TFile, normalizePath } from 'obsidian';
 import { DEFAULT_SETTINGS, VIEW_TYPE_BIRTHDAY } from './types';
 import type { BirthdayPluginSettings, BirthdayEntry } from './types';
 import { BirthdaySettingTab } from './settings';
@@ -16,6 +16,86 @@ const CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"
   <circle cx="58" cy="35" r="3" fill="currentColor" opacity="0.5"/>
   <circle cx="50" cy="28" r="3" fill="currentColor" opacity="0.4"/>
 </svg>`;
+
+function generateId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+}
+
+/**
+ * Parse a markdown table section into birthday entries.
+ * Expects format:
+ *   | 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 |
+ *   | --- | --- | --- | --- | --- | --- |
+ *   | 张三 | 5 | 20 | 公历 | 1990 | 好友 |
+ */
+function parseBirthdayTable(content: string): BirthdayEntry[] {
+  const lines = content.split('\n');
+  const entries: BirthdayEntry[] = [];
+  let inTable = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+
+    // Detect table header row
+    if (line.startsWith('|') && line.includes('名字') && !inTable) {
+      inTable = true;
+      i++; // skip separator line (| --- | --- | ...)
+      continue;
+    }
+
+    if (inTable) {
+      if (!line.startsWith('|')) {
+        inTable = false;
+        continue;
+      }
+
+      // Parse row: split by | and trim each cell
+      const cols = line.split('|').map((c) => c.trim()).filter((c) => c.length > 0);
+      if (cols.length < 3) continue;
+
+      const name = cols[0];
+      const month = parseInt(cols[1]);
+      const day = parseInt(cols[2]);
+      if (!name || isNaN(month) || isNaN(day)) continue;
+
+      const calendarTypeStr = cols[3] || '';
+      const calendarType: 'gregorian' | 'lunar' = calendarTypeStr.includes('农历') ? 'lunar' : 'gregorian';
+      const birthYear = cols[4] ? parseInt(cols[4]) : undefined;
+      const notes = cols[5] || '';
+
+      entries.push({
+        id: generateId(),
+        name,
+        birthYear: birthYear && !isNaN(birthYear) ? birthYear : undefined,
+        month,
+        day,
+        calendarType,
+        notes,
+        createdAt: Date.now(),
+      });
+    }
+  }
+
+  return entries;
+}
+
+/**
+ * Serialize birthday entries into a markdown table string.
+ */
+function generateBirthdayTable(entries: BirthdayEntry[]): string {
+  const lines: string[] = [];
+  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 |');
+  lines.push('| --- | --- | --- | --- | --- | --- |');
+
+  for (const entry of entries) {
+    const typeLabel = entry.calendarType === 'lunar' ? '农历' : '公历';
+    const yearStr = entry.birthYear ? String(entry.birthYear) : '';
+    const notes = entry.notes || '';
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} |`);
+  }
+
+  return lines.join('\n');
+}
 
 export default class BirthdayPlugin extends Plugin {
   settings: BirthdayPluginSettings;
@@ -60,14 +140,6 @@ export default class BirthdayPlugin extends Plugin {
       })
     );
 
-    // Watch for metadata cache resolve (file fully loaded)
-    this.registerEvent(
-      this.app.metadataCache.on('resolved', () => {
-        // Triggered when all files have been indexed
-      })
-    );
-
-    // Activate view if it was previously open
     this.app.workspace.onLayoutReady(() => {
       this.initView();
 
@@ -94,7 +166,8 @@ export default class BirthdayPlugin extends Plugin {
   }
 
   /**
-   * Read birthdays from the configured markdown file
+   * Read birthdays from the configured markdown file.
+   * Parses the markdown table under ## 生日记录 heading.
    */
   async readBirthdaysFromFile(): Promise<BirthdayEntry[]> {
     const path = this.settings.birthdayFilePath;
@@ -103,18 +176,8 @@ export default class BirthdayPlugin extends Plugin {
       if (!(file instanceof TFile)) {
         return [];
       }
-
       const content = await this.app.vault.read(file);
-
-      // Extract YAML frontmatter
-      const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      if (!frontmatterMatch) {
-        return [];
-      }
-
-      const yamlStr = frontmatterMatch[1];
-      const parsed = parseYaml(yamlStr);
-      return parsed?.birthdays ?? [];
+      return parseBirthdayTable(content);
     } catch (e) {
       console.error('Failed to read birthdays from file:', e);
       return [];
@@ -122,36 +185,37 @@ export default class BirthdayPlugin extends Plugin {
   }
 
   /**
-   * Write birthdays to the configured markdown file
+   * Write birthdays to the configured markdown file.
+   * Replaces or creates the table under ## 生日记录 heading.
    */
   async writeBirthdaysToFile(entries: BirthdayEntry[]): Promise<void> {
     const path = this.settings.birthdayFilePath;
     const normalizedPath = normalizePath(path);
 
     try {
-      const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
-      let body = '';
+      const newTable = generateBirthdayTable(entries);
 
-      if (existingFile instanceof TFile) {
-        const content = await this.app.vault.read(existingFile);
-        // Extract body after frontmatter
-        const bodyMatch = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '');
-        if (bodyMatch !== content) {
-          body = bodyMatch;
-        } else {
-          body = content;
-        }
+      const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
+
+      if (!(existingFile instanceof TFile)) {
+        // Create new file with just the table
+        const content = `## 生日记录\n\n${newTable}\n`;
+        await this.app.vault.create(normalizedPath, content);
+        return;
       }
 
-      const yamlObj = { birthdays: entries };
-      const yamlStr = stringifyYaml(yamlObj);
-      const newContent = `---\n${yamlStr}---\n\n${body}`;
+      const content = await this.app.vault.read(existingFile);
 
-      if (existingFile instanceof TFile) {
+      // Find the ## 生日记录 section and replace its table content
+      const sectionRegex = /## 生日记录[\s\S]*?(?=\n## |\n*$)/;
+
+      if (sectionRegex.test(content)) {
+        const newContent = content.replace(sectionRegex, `## 生日记录\n\n${newTable}`);
         await this.app.vault.modify(existingFile, newContent);
       } else {
-        // Create the file (and parent folders if needed)
-        await this.app.vault.create(normalizedPath, newContent);
+        // Append at end
+        const newContent = content.trimEnd() + `\n\n## 生日记录\n\n${newTable}\n`;
+        await this.app.vault.modify(existingFile, newContent);
       }
     } catch (e) {
       console.error('Failed to write birthdays to file:', e);
@@ -165,11 +229,9 @@ export default class BirthdayPlugin extends Plugin {
   async activateView(): Promise<void> {
     const { workspace } = this.app;
 
-    // Check if view is already open
     const existing = workspace.getLeavesOfType(VIEW_TYPE_BIRTHDAY);
     if (existing.length > 0) {
       workspace.revealLeaf(existing[0]);
-      // Refresh data in case it changed
       const view = existing[0].view;
       if (view instanceof BirthdayDashboardView) {
         await view.refreshData();
@@ -178,7 +240,6 @@ export default class BirthdayPlugin extends Plugin {
       return;
     }
 
-    // Create new leaf in the main content area
     const leaf = workspace.getLeaf(true);
     if (leaf) {
       await leaf.setViewState({
@@ -189,9 +250,6 @@ export default class BirthdayPlugin extends Plugin {
     }
   }
 
-  /**
-   * Initialize the view if it exists
-   */
   private initView(): void {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BIRTHDAY);
     if (leaves.length > 0) {
@@ -202,9 +260,6 @@ export default class BirthdayPlugin extends Plugin {
     }
   }
 
-  /**
-   * Refresh the view with current data
-   */
   private async refreshView(): Promise<void> {
     if (this.view) {
       await this.view.onFileChanged();

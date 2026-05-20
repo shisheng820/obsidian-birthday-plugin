@@ -1050,6 +1050,63 @@ var CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
   <circle cx="58" cy="35" r="3" fill="currentColor" opacity="0.5"/>
   <circle cx="50" cy="28" r="3" fill="currentColor" opacity="0.4"/>
 </svg>`;
+function generateId2() {
+  return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+}
+function parseBirthdayTable(content) {
+  const lines = content.split("\n");
+  const entries = [];
+  let inTable = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith("|") && line.includes("\u540D\u5B57") && !inTable) {
+      inTable = true;
+      i++;
+      continue;
+    }
+    if (inTable) {
+      if (!line.startsWith("|")) {
+        inTable = false;
+        continue;
+      }
+      const cols = line.split("|").map((c) => c.trim()).filter((c) => c.length > 0);
+      if (cols.length < 3)
+        continue;
+      const name = cols[0];
+      const month = parseInt(cols[1]);
+      const day = parseInt(cols[2]);
+      if (!name || isNaN(month) || isNaN(day))
+        continue;
+      const calendarTypeStr = cols[3] || "";
+      const calendarType = calendarTypeStr.includes("\u519C\u5386") ? "lunar" : "gregorian";
+      const birthYear = cols[4] ? parseInt(cols[4]) : void 0;
+      const notes = cols[5] || "";
+      entries.push({
+        id: generateId2(),
+        name,
+        birthYear: birthYear && !isNaN(birthYear) ? birthYear : void 0,
+        month,
+        day,
+        calendarType,
+        notes,
+        createdAt: Date.now()
+      });
+    }
+  }
+  return entries;
+}
+function generateBirthdayTable(entries) {
+  const lines = [];
+  lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 |");
+  lines.push("| --- | --- | --- | --- | --- | --- |");
+  for (const entry of entries) {
+    const typeLabel = entry.calendarType === "lunar" ? "\u519C\u5386" : "\u516C\u5386";
+    const yearStr = entry.birthYear ? String(entry.birthYear) : "";
+    const notes = entry.notes || "";
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} |`);
+  }
+  return lines.join("\n");
+}
 var BirthdayPlugin = class extends import_obsidian4.Plugin {
   constructor() {
     super(...arguments);
@@ -1081,10 +1138,6 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
         }
       })
     );
-    this.registerEvent(
-      this.app.metadataCache.on("resolved", () => {
-      })
-    );
     this.app.workspace.onLayoutReady(() => {
       this.initView();
       this.registerInterval(
@@ -1105,10 +1158,10 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
     this.refreshView();
   }
   /**
-   * Read birthdays from the configured markdown file
+   * Read birthdays from the configured markdown file.
+   * Parses the markdown table under ## 生日记录 heading.
    */
   async readBirthdaysFromFile() {
-    var _a;
     const path = this.settings.birthdayFilePath;
     try {
       const file = this.app.vault.getAbstractFileByPath(path);
@@ -1116,46 +1169,45 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
         return [];
       }
       const content = await this.app.vault.read(file);
-      const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      if (!frontmatterMatch) {
-        return [];
-      }
-      const yamlStr = frontmatterMatch[1];
-      const parsed = (0, import_obsidian4.parseYaml)(yamlStr);
-      return (_a = parsed == null ? void 0 : parsed.birthdays) != null ? _a : [];
+      return parseBirthdayTable(content);
     } catch (e) {
       console.error("Failed to read birthdays from file:", e);
       return [];
     }
   }
   /**
-   * Write birthdays to the configured markdown file
+   * Write birthdays to the configured markdown file.
+   * Replaces or creates the table under ## 生日记录 heading.
    */
   async writeBirthdaysToFile(entries) {
     const path = this.settings.birthdayFilePath;
     const normalizedPath = (0, import_obsidian4.normalizePath)(path);
     try {
+      const newTable = generateBirthdayTable(entries);
       const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
-      let body = "";
-      if (existingFile instanceof import_obsidian4.TFile) {
-        const content = await this.app.vault.read(existingFile);
-        const bodyMatch = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "");
-        if (bodyMatch !== content) {
-          body = bodyMatch;
-        } else {
-          body = content;
-        }
-      }
-      const yamlObj = { birthdays: entries };
-      const yamlStr = (0, import_obsidian4.stringifyYaml)(yamlObj);
-      const newContent = `---
-${yamlStr}---
+      if (!(existingFile instanceof import_obsidian4.TFile)) {
+        const content2 = `## \u751F\u65E5\u8BB0\u5F55
 
-${body}`;
-      if (existingFile instanceof import_obsidian4.TFile) {
+${newTable}
+`;
+        await this.app.vault.create(normalizedPath, content2);
+        return;
+      }
+      const content = await this.app.vault.read(existingFile);
+      const sectionRegex = /## 生日记录[\s\S]*?(?=\n## |\n*$)/;
+      if (sectionRegex.test(content)) {
+        const newContent = content.replace(sectionRegex, `## \u751F\u65E5\u8BB0\u5F55
+
+${newTable}`);
         await this.app.vault.modify(existingFile, newContent);
       } else {
-        await this.app.vault.create(normalizedPath, newContent);
+        const newContent = content.trimEnd() + `
+
+## \u751F\u65E5\u8BB0\u5F55
+
+${newTable}
+`;
+        await this.app.vault.modify(existingFile, newContent);
       }
     } catch (e) {
       console.error("Failed to write birthdays to file:", e);
@@ -1186,9 +1238,6 @@ ${body}`;
       workspace.revealLeaf(leaf);
     }
   }
-  /**
-   * Initialize the view if it exists
-   */
   initView() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BIRTHDAY);
     if (leaves.length > 0) {
@@ -1198,9 +1247,6 @@ ${body}`;
       }
     }
   }
-  /**
-   * Refresh the view with current data
-   */
   async refreshView() {
     if (this.view) {
       await this.view.onFileChanged();
