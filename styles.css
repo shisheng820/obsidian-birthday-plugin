@@ -7,7 +7,7 @@
   margin: 0 auto;
 }
 
-/* ========== Header & Mode Toggle ========== */
+/* ========== Header ========== */
 .birthday-dashboard-header {
   margin-bottom: 16px;
 }
@@ -25,35 +25,23 @@
 .birthday-dashboard-title-row h2 {
   margin: 0;
   font-size: 1.3em;
-}
-
-.birthday-mode-toggle {
   display: flex;
-  gap: 4px;
-  background: var(--background-secondary);
-  border-radius: 6px;
-  padding: 3px;
+  align-items: center;
+  gap: 8px;
 }
 
-.birthday-mode-btn {
-  background: transparent;
-  border: none;
-  padding: 6px 14px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.85em;
+.birthday-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   color: var(--text-muted);
-  transition: all 0.15s ease;
 }
 
-.birthday-mode-btn:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-.birthday-mode-btn.is-active {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
+.birthday-title-icon svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* ========== Dashboard Content ========== */
@@ -72,11 +60,20 @@
   font-weight: 500;
   cursor: pointer;
   margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   transition: opacity 0.15s ease;
 }
 
 .birthday-add-btn:hover {
   opacity: 0.9;
+}
+
+.birthday-add-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* Empty State */
@@ -101,11 +98,23 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .birthday-section-title.today {
   color: var(--color-red);
   font-weight: bold;
+}
+
+.birthday-today-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-red);
+  flex-shrink: 0;
 }
 
 /* ========== Entry Cards ========== */
@@ -123,7 +132,7 @@
 }
 
 .birthday-entry-card.birthday-today {
-  background: var(--background-modifier-error-rgb, rgba(255, 0, 0, 0.05));
+  background: color-mix(in srgb, var(--color-red) 6%, transparent);
   border-color: var(--color-red);
   border-width: 1.5px;
 }
@@ -176,22 +185,32 @@
 .birthday-action-btn {
   background: transparent;
   border: none;
-  padding: 2px 4px;
+  padding: 4px;
   cursor: pointer;
-  font-size: 0.9em;
   border-radius: 4px;
-  opacity: 0.5;
+  opacity: 0.4;
   transition: opacity 0.15s ease, background 0.15s ease;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.birthday-action-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 .birthday-action-btn:hover {
   opacity: 1;
   background: var(--background-modifier-hover);
+  color: var(--text-normal);
 }
 
 .birthday-action-btn.delete:hover {
-  background: rgba(255, 0, 0, 0.1);
+  color: var(--color-red);
+  background: color-mix(in srgb, var(--color-red) 10%, transparent);
 }
 
 /* Bottom Row */
@@ -211,12 +230,6 @@
   color: var(--text-faint);
   margin-top: 4px;
   font-style: italic;
-}
-
-/* ========== Markdown Preview ========== */
-.birthday-md-preview {
-  margin-top: 8px;
-  padding: 8px 0;
 }
 
 /* ========== Settings ========== */

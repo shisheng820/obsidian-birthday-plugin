@@ -48,9 +48,9 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "\u{1F382} \u751F\u65E5\u8FFD\u8E2A\u8BBE\u7F6E" });
+    containerEl.createEl("h2", { text: "\u751F\u65E5\u8FFD\u8E2A\u8BBE\u7F6E" });
     containerEl.createEl("p", {
-      text: "\u914D\u7F6E\u751F\u65E5\u6570\u636E\u7684\u5B58\u50A8\u6587\u4EF6\u8DEF\u5F84\u3002\u652F\u6301 Markdown \u683C\u5F0F\uFF0C\u6570\u636E\u4FDD\u5B58\u5728\u6587\u4EF6\u5F00\u5934\u7684 YAML frontmatter \u4E2D\u3002",
+      text: "\u914D\u7F6E\u751F\u65E5\u6570\u636E\u7684\u5B58\u50A8\u6587\u4EF6\u8DEF\u5F84\u3002\u6570\u636E\u4FDD\u5B58\u5728 Markdown \u6587\u4EF6\u5F00\u5934\u7684 YAML frontmatter \u4E2D\u3002",
       cls: "birthday-settings-desc"
     });
     new import_obsidian.Setting(containerEl).setName("\u751F\u65E5\u8BB0\u5F55\u6587\u4EF6").setDesc('\u76F8\u5BF9\u4E8E\u5E93\u6839\u76EE\u5F55\u7684\u8DEF\u5F84\uFF0C\u9ED8\u8BA4\u4E3A "\u751F\u65E5.md"').addText((text) => {
@@ -62,7 +62,7 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
     });
     containerEl.createEl("hr");
     containerEl.createEl("p", {
-      text: '\u{1F4A1} \u5728\u5DE6\u4FA7\u4E1D\u5E26\u680F\u70B9\u51FB \u{1F382} \u56FE\u6807\u6253\u5F00\u751F\u65E5\u9762\u677F\uFF0C\u6216\u901A\u8FC7\u547D\u4EE4\u9762\u677F\u641C\u7D22 "\u751F\u65E5"',
+      text: '\u5728\u5DE6\u4FA7\u4E1D\u5E26\u680F\u70B9\u51FB\u86CB\u7CD5\u56FE\u6807\u6253\u5F00\u751F\u65E5\u9762\u677F\uFF0C\u6216\u901A\u8FC7\u547D\u4EE4\u9762\u677F\u641C\u7D22 "\u751F\u65E5"',
       cls: "birthday-settings-hint"
     });
   }
@@ -751,11 +751,11 @@ function sortByUpcomingBirthday(entries) {
 }
 function getCountdownLabel(days) {
   if (days === 0)
-    return "\u{1F389} \u4ECA\u5929\u751F\u65E5\uFF01";
+    return "\u4ECA\u5929\u751F\u65E5";
   if (days === 1)
-    return "\u{1F525} \u660E\u5929\u751F\u65E5\uFF01";
+    return "\u660E\u5929\u751F\u65E5";
   if (days <= 7)
-    return `\u26A0\uFE0F \u8FD8\u6709 ${days} \u5929`;
+    return `\u4EC5\u5269 ${days} \u5929`;
   return `\u8FD8\u6709 ${days} \u5929`;
 }
 
@@ -876,7 +876,6 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.birthdays = [];
-    this.mode = "dashboard";
     this.isWriting = false;
     this.plugin = plugin;
     this.icon = "cake";
@@ -894,60 +893,30 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
     await this.refreshData();
     this.render();
   }
-  /**
-   * Refresh birthdays from the markdown file
-   */
   async refreshData() {
     this.birthdays = await this.plugin.readBirthdaysFromFile();
   }
-  /**
-   * Full re-render of the view
-   */
   render() {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("birthday-dashboard-container");
     this.renderHeader(containerEl);
-    if (this.mode === "dashboard") {
-      this.renderDashboard(containerEl);
-    } else {
-      this.renderMarkdownPreview(containerEl);
-    }
+    const content = containerEl.createDiv({ cls: "birthday-dashboard-content" });
+    this.renderDashboard(content);
   }
-  /**
-   * View header with mode toggle
-   */
   renderHeader(container) {
     const header = container.createDiv({ cls: "birthday-dashboard-header" });
     const titleRow = header.createDiv({ cls: "birthday-dashboard-title-row" });
-    titleRow.createEl("h2", { text: "\u{1F382} \u751F\u65E5\u5012\u8BA1\u65F6" });
-    const toggleGroup = titleRow.createDiv({ cls: "birthday-mode-toggle" });
-    const dashBtn = toggleGroup.createEl("button", {
-      cls: `birthday-mode-btn ${this.mode === "dashboard" ? "is-active" : ""}`,
-      attr: { "data-mode": "dashboard" }
-    });
-    dashBtn.textContent = "\u{1F389} \u751F\u65E5\u9762\u677F";
-    dashBtn.addEventListener("click", () => {
-      this.mode = "dashboard";
-      this.render();
-    });
-    const mdBtn = toggleGroup.createEl("button", {
-      cls: `birthday-mode-btn ${this.mode === "markdown" ? "is-active" : ""}`,
-      attr: { "data-mode": "markdown" }
-    });
-    mdBtn.textContent = "\u{1F4C4} Markdown";
-    mdBtn.addEventListener("click", () => {
-      this.mode = "markdown";
-      this.render();
-    });
+    const titleEl = titleRow.createEl("h2");
+    const iconSpan = titleEl.createEl("span", { cls: "birthday-title-icon" });
+    (0, import_obsidian3.setIcon)(iconSpan, "cake");
+    titleEl.append(" \u751F\u65E5\u5012\u8BA1\u65F6");
   }
-  /**
-   * Dashboard mode: cards with countdown + CRUD
-   */
   renderDashboard(container) {
-    const content = container.createDiv({ cls: "birthday-dashboard-content" });
-    const addBtn = content.createEl("button", { cls: "birthday-add-btn" });
-    addBtn.textContent = "\uFF0B \u6DFB\u52A0\u751F\u65E5";
+    const addBtnRow = container.createDiv({ cls: "birthday-add-row" });
+    const addBtn = addBtnRow.createEl("button", { cls: "birthday-add-btn" });
+    (0, import_obsidian3.setIcon)(addBtn, "plus");
+    addBtn.append(" \u6DFB\u52A0\u751F\u65E5");
     addBtn.addEventListener("click", () => {
       new BirthdayEditModal(this.app, (entry) => {
         this.birthdays.push(entry);
@@ -955,9 +924,9 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }).open();
     });
     if (this.birthdays.length === 0) {
-      const empty = content.createDiv({ cls: "birthday-empty-state" });
-      empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55 \u{1F382}" });
-      empty.createEl("p", { text: "\u70B9\u51FB\u4E0A\u65B9\u6309\u94AE\u6DFB\u52A0\u597D\u53CB\u7684\u751F\u65E5\u5427 \u2728" });
+      const empty = container.createDiv({ cls: "birthday-empty-state" });
+      empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55" });
+      empty.createEl("p", { text: "\u70B9\u51FB\u4E0A\u65B9\u6309\u94AE\u6DFB\u52A0\u597D\u53CB\u7684\u751F\u65E5\u5427" });
       return;
     }
     const sorted = sortByUpcomingBirthday(this.birthdays);
@@ -972,17 +941,19 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }
     }
     if (todayEntries.length > 0) {
-      const todaySection = content.createDiv({ cls: "birthday-section" });
-      todaySection.createEl("h3", {
-        text: "\u{1F389} \u4ECA\u5929\u751F\u65E5",
+      const todaySection = container.createDiv({ cls: "birthday-section" });
+      const todayTitle = todaySection.createEl("h3", {
+        text: "\u4ECA\u5929\u751F\u65E5",
         cls: "birthday-section-title today"
       });
+      const dot = todayTitle.createEl("span", { cls: "birthday-today-dot" });
+      todayTitle.prepend(dot);
       for (const entry of todayEntries) {
         this.renderEntryCard(todaySection, entry, true);
       }
     }
     if (upcomingEntries.length > 0) {
-      const upcomingSection = content.createDiv({ cls: "birthday-section" });
+      const upcomingSection = container.createDiv({ cls: "birthday-section" });
       upcomingSection.createEl("h3", {
         text: todayEntries.length > 0 ? "\u5373\u5C06\u5230\u6765" : "\u6240\u6709\u751F\u65E5",
         cls: "birthday-section-title"
@@ -992,9 +963,6 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }
     }
   }
-  /**
-   * Render a single birthday card with edit/delete
-   */
   renderEntryCard(container, entry, isToday) {
     const days = getDaysUntilNextBirthday(entry);
     const age = getAge(entry);
@@ -1023,7 +991,7 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
     }
     const actions = rightGroup.createDiv({ cls: "birthday-card-actions" });
     const editBtn = actions.createEl("button", { cls: "birthday-action-btn edit" });
-    editBtn.innerHTML = "\u270F\uFE0F";
+    (0, import_obsidian3.setIcon)(editBtn, "pencil");
     editBtn.setAttribute("aria-label", "\u7F16\u8F91");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1036,7 +1004,7 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }, entry).open();
     });
     const delBtn = actions.createEl("button", { cls: "birthday-action-btn delete" });
-    delBtn.innerHTML = "\u{1F5D1}\uFE0F";
+    (0, import_obsidian3.setIcon)(delBtn, "trash-2");
     delBtn.setAttribute("aria-label", "\u5220\u9664");
     delBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1056,49 +1024,12 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       });
     }
   }
-  /**
-   * Markdown mode: render the birthday file using Obsidian's MarkdownRenderer
-   */
-  async renderMarkdownPreview(container) {
-    const content = container.createDiv({ cls: "birthday-md-preview" });
-    try {
-      const filePath = this.plugin.settings.birthdayFilePath;
-      const file = this.app.vault.getAbstractFileByPath(filePath);
-      if (!(file instanceof import_obsidian3.TFile)) {
-        content.createEl("p", {
-          text: `\u6587\u4EF6 "${filePath}" \u4E0D\u5B58\u5728\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u4E2D\u914D\u7F6E\u6216\u5148\u5728\u4EEA\u8868\u76D8\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55\u3002`,
-          cls: "birthday-empty-state"
-        });
-        return;
-      }
-      const fileContent = await this.app.vault.read(file);
-      await import_obsidian3.MarkdownRenderer.render(
-        this.app,
-        fileContent,
-        content,
-        filePath,
-        this
-      );
-    } catch (e) {
-      console.error("Failed to render markdown:", e);
-      content.createEl("p", {
-        text: "\u6E32\u67D3 Markdown \u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u5185\u5BB9\u3002",
-        cls: "birthday-empty-state"
-      });
-    }
-  }
-  /**
-   * Write birthdays to file and refresh
-   */
   async writeAndRefresh() {
     this.isWriting = true;
     await this.plugin.writeBirthdaysToFile(this.birthdays);
     this.isWriting = false;
     this.render();
   }
-  /**
-   * Called when the birthday file might have changed externally
-   */
   async onFileChanged() {
     if (this.isWriting)
       return;

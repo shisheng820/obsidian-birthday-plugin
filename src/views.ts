@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf, MarkdownRenderer, TFile, Notice } from 'obsidian';
+import { ItemView, WorkspaceLeaf, Notice, setIcon } from 'obsidian';
 import { VIEW_TYPE_BIRTHDAY } from './types';
 import type { BirthdayEntry } from './types';
 import type BirthdayPlugin from './main';
@@ -14,7 +14,6 @@ import { BirthdayEditModal } from './modal';
 export class BirthdayDashboardView extends ItemView {
   private plugin: BirthdayPlugin;
   private birthdays: BirthdayEntry[] = [];
-  private mode: 'dashboard' | 'markdown' = 'dashboard';
   private isWriting = false;
 
   constructor(leaf: WorkspaceLeaf, plugin: BirthdayPlugin) {
@@ -40,16 +39,10 @@ export class BirthdayDashboardView extends ItemView {
     this.render();
   }
 
-  /**
-   * Refresh birthdays from the markdown file
-   */
   async refreshData(): Promise<void> {
     this.birthdays = await this.plugin.readBirthdaysFromFile();
   }
 
-  /**
-   * Full re-render of the view
-   */
   render(): void {
     const { containerEl } = this;
     containerEl.empty();
@@ -57,55 +50,25 @@ export class BirthdayDashboardView extends ItemView {
 
     this.renderHeader(containerEl);
 
-    if (this.mode === 'dashboard') {
-      this.renderDashboard(containerEl);
-    } else {
-      this.renderMarkdownPreview(containerEl);
-    }
+    const content = containerEl.createDiv({ cls: 'birthday-dashboard-content' });
+    this.renderDashboard(content);
   }
 
-  /**
-   * View header with mode toggle
-   */
   private renderHeader(container: HTMLElement): void {
     const header = container.createDiv({ cls: 'birthday-dashboard-header' });
-
     const titleRow = header.createDiv({ cls: 'birthday-dashboard-title-row' });
-    titleRow.createEl('h2', { text: '🎂 生日倒计时' });
-
-    // Mode toggle buttons
-    const toggleGroup = titleRow.createDiv({ cls: 'birthday-mode-toggle' });
-
-    const dashBtn = toggleGroup.createEl('button', {
-      cls: `birthday-mode-btn ${this.mode === 'dashboard' ? 'is-active' : ''}`,
-      attr: { 'data-mode': 'dashboard' },
-    });
-    dashBtn.textContent = '🎉 生日面板';
-    dashBtn.addEventListener('click', () => {
-      this.mode = 'dashboard';
-      this.render();
-    });
-
-    const mdBtn = toggleGroup.createEl('button', {
-      cls: `birthday-mode-btn ${this.mode === 'markdown' ? 'is-active' : ''}`,
-      attr: { 'data-mode': 'markdown' },
-    });
-    mdBtn.textContent = '📄 Markdown';
-    mdBtn.addEventListener('click', () => {
-      this.mode = 'markdown';
-      this.render();
-    });
+    const titleEl = titleRow.createEl('h2');
+    const iconSpan = titleEl.createEl('span', { cls: 'birthday-title-icon' });
+    setIcon(iconSpan, 'cake');
+    titleEl.append(' 生日倒计时');
   }
 
-  /**
-   * Dashboard mode: cards with countdown + CRUD
-   */
   private renderDashboard(container: HTMLElement): void {
-    const content = container.createDiv({ cls: 'birthday-dashboard-content' });
-
     // Add button
-    const addBtn = content.createEl('button', { cls: 'birthday-add-btn' });
-    addBtn.textContent = '＋ 添加生日';
+    const addBtnRow = container.createDiv({ cls: 'birthday-add-row' });
+    const addBtn = addBtnRow.createEl('button', { cls: 'birthday-add-btn' });
+    setIcon(addBtn, 'plus');
+    addBtn.append(' 添加生日');
     addBtn.addEventListener('click', () => {
       new BirthdayEditModal(this.app, (entry) => {
         this.birthdays.push(entry);
@@ -114,16 +77,14 @@ export class BirthdayDashboardView extends ItemView {
     });
 
     if (this.birthdays.length === 0) {
-      const empty = content.createDiv({ cls: 'birthday-empty-state' });
-      empty.createEl('p', { text: '还没有添加生日记录 🎂' });
-      empty.createEl('p', { text: '点击上方按钮添加好友的生日吧 ✨' });
+      const empty = container.createDiv({ cls: 'birthday-empty-state' });
+      empty.createEl('p', { text: '还没有添加生日记录' });
+      empty.createEl('p', { text: '点击上方按钮添加好友的生日吧' });
       return;
     }
 
-    // Sort entries by upcoming birthday
     const sorted = sortByUpcomingBirthday(this.birthdays);
 
-    // Today's birthdays first, then upcoming
     const todayEntries: BirthdayEntry[] = [];
     const upcomingEntries: BirthdayEntry[] = [];
 
@@ -136,22 +97,22 @@ export class BirthdayDashboardView extends ItemView {
       }
     }
 
-    // Today's birthdays section
     if (todayEntries.length > 0) {
-      const todaySection = content.createDiv({ cls: 'birthday-section' });
-      todaySection.createEl('h3', {
-        text: '🎉 今天生日',
+      const todaySection = container.createDiv({ cls: 'birthday-section' });
+      const todayTitle = todaySection.createEl('h3', {
+        text: '今天生日',
         cls: 'birthday-section-title today',
       });
+      const dot = todayTitle.createEl('span', { cls: 'birthday-today-dot' });
+      todayTitle.prepend(dot);
 
       for (const entry of todayEntries) {
         this.renderEntryCard(todaySection, entry, true);
       }
     }
 
-    // Upcoming birthdays
     if (upcomingEntries.length > 0) {
-      const upcomingSection = content.createDiv({ cls: 'birthday-section' });
+      const upcomingSection = container.createDiv({ cls: 'birthday-section' });
       upcomingSection.createEl('h3', {
         text: todayEntries.length > 0 ? '即将到来' : '所有生日',
         cls: 'birthday-section-title',
@@ -163,19 +124,15 @@ export class BirthdayDashboardView extends ItemView {
     }
   }
 
-  /**
-   * Render a single birthday card with edit/delete
-   */
   private renderEntryCard(container: HTMLElement, entry: BirthdayEntry, isToday: boolean): void {
     const days = getDaysUntilNextBirthday(entry);
     const age = getAge(entry);
     const dateStr = formatBirthdayDate(entry);
-    const ageDisplay = age !== null ? ` · ${age}岁` : '';
+    const ageDisplay = age !== null ? ` \u00B7 ${age}\u5C81` : '';
 
     const card = container.createDiv({ cls: 'birthday-entry-card' });
     if (isToday) card.addClass('birthday-today');
 
-    // Top row: name, countdown, action buttons
     const topRow = card.createDiv({ cls: 'birthday-entry-top' });
 
     const nameEl = topRow.createEl('span', {
@@ -198,12 +155,11 @@ export class BirthdayDashboardView extends ItemView {
       });
     }
 
-    // Action buttons
     const actions = rightGroup.createDiv({ cls: 'birthday-card-actions' });
 
     // Edit button
     const editBtn = actions.createEl('button', { cls: 'birthday-action-btn edit' });
-    editBtn.innerHTML = '✏️';
+    setIcon(editBtn, 'pencil');
     editBtn.setAttribute('aria-label', '编辑');
     editBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -218,7 +174,7 @@ export class BirthdayDashboardView extends ItemView {
 
     // Delete button
     const delBtn = actions.createEl('button', { cls: 'birthday-action-btn delete' });
-    delBtn.innerHTML = '🗑️';
+    setIcon(delBtn, 'trash-2');
     delBtn.setAttribute('aria-label', '删除');
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -227,14 +183,12 @@ export class BirthdayDashboardView extends ItemView {
       new Notice(`已删除 ${entry.name} 的生日记录`);
     });
 
-    // Bottom row: date and age
     const bottomRow = card.createDiv({ cls: 'birthday-entry-bottom' });
     bottomRow.createEl('span', {
       text: `${dateStr}${ageDisplay}`,
       cls: 'birthday-entry-date',
     });
 
-    // Notes
     if (entry.notes) {
       card.createEl('div', {
         text: entry.notes,
@@ -243,45 +197,6 @@ export class BirthdayDashboardView extends ItemView {
     }
   }
 
-  /**
-   * Markdown mode: render the birthday file using Obsidian's MarkdownRenderer
-   */
-  private async renderMarkdownPreview(container: HTMLElement): Promise<void> {
-    const content = container.createDiv({ cls: 'birthday-md-preview' });
-
-    try {
-      const filePath = this.plugin.settings.birthdayFilePath;
-      const file = this.app.vault.getAbstractFileByPath(filePath);
-
-      if (!(file instanceof TFile)) {
-        content.createEl('p', {
-          text: `文件 "${filePath}" 不存在，请在设置中配置或先在仪表盘添加生日记录。`,
-          cls: 'birthday-empty-state',
-        });
-        return;
-      }
-
-      const fileContent = await this.app.vault.read(file);
-
-      await MarkdownRenderer.render(
-        this.app,
-        fileContent,
-        content,
-        filePath,
-        this
-      );
-    } catch (e) {
-      console.error('Failed to render markdown:', e);
-      content.createEl('p', {
-        text: '渲染 Markdown 失败，请检查文件内容。',
-        cls: 'birthday-empty-state',
-      });
-    }
-  }
-
-  /**
-   * Write birthdays to file and refresh
-   */
   private async writeAndRefresh(): Promise<void> {
     this.isWriting = true;
     await this.plugin.writeBirthdaysToFile(this.birthdays);
@@ -289,9 +204,6 @@ export class BirthdayDashboardView extends ItemView {
     this.render();
   }
 
-  /**
-   * Called when the birthday file might have changed externally
-   */
   async onFileChanged(): Promise<void> {
     if (this.isWriting) return;
     await this.refreshData();

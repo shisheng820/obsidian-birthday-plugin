@@ -137,8 +137,8 @@ export function sortByUpcomingBirthday(entries: BirthdayEntry[]): BirthdayEntry[
  * Get a status label for countdown
  */
 export function getCountdownLabel(days: number): string {
-  if (days === 0) return '🎉 今天生日！';
-  if (days === 1) return '🔥 明天生日！';
-  if (days <= 7) return `⚠️ 还有 ${days} 天`;
+  if (days === 0) return '今天生日';
+  if (days === 1) return '明天生日';
+  if (days <= 7) return `仅剩 ${days} 天`;
   return `还有 ${days} 天`;
 }
