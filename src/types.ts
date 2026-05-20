@@ -10,14 +10,14 @@ export interface BirthdayEntry {
 }
 
 export interface BirthdayPluginSettings {
-  birthdays: BirthdayEntry[];
+  birthdayFilePath: string;
 }
 
 export const DEFAULT_SETTINGS: BirthdayPluginSettings = {
-  birthdays: [],
+  birthdayFilePath: '生日.md',
 };
 
-export const VIEW_TYPE_BIRTHDAY = "birthday-view";
+export const VIEW_TYPE_BIRTHDAY = 'birthday-dashboard';
 
 export const CALENDAR_TYPE_OPTIONS: { value: BirthdayEntry['calendarType']; label: string }[] = [
   { value: 'gregorian', label: '公历' },

@@ -1,8 +1,8 @@
-import { Plugin, Notice, addIcon } from 'obsidian';
+import { Plugin, Notice, addIcon, TFile, parseYaml, stringifyYaml, normalizePath } from 'obsidian';
 import { DEFAULT_SETTINGS, VIEW_TYPE_BIRTHDAY } from './types';
 import type { BirthdayPluginSettings, BirthdayEntry } from './types';
 import { BirthdaySettingTab } from './settings';
-import { BirthdayView } from './views';
+import { BirthdayDashboardView } from './views';
 
 // Custom SVG icon for the ribbon
 const CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -19,7 +19,7 @@ const CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"
 
 export default class BirthdayPlugin extends Plugin {
   settings: BirthdayPluginSettings;
-  private view: BirthdayView | null = null;
+  private view: BirthdayDashboardView | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -27,16 +27,16 @@ export default class BirthdayPlugin extends Plugin {
     // Register custom icon
     addIcon('cake', CAKE_ICON);
 
-    // Register sidebar view
+    // Register dashboard view (opens in main content area)
     this.registerView(
       VIEW_TYPE_BIRTHDAY,
       (leaf) => {
-        this.view = new BirthdayView(leaf, this.settings);
+        this.view = new BirthdayDashboardView(leaf, this);
         return this.view;
       }
     );
 
-    // Add ribbon icon to open sidebar
+    // Add ribbon icon to open dashboard
     this.addRibbonIcon('cake', '生日倒计时', () => {
       this.activateView();
     });
@@ -44,22 +44,28 @@ export default class BirthdayPlugin extends Plugin {
     // Add settings tab
     this.addSettingTab(new BirthdaySettingTab(this.app, this));
 
-    // Add command to open birthday view
+    // Add command to open birthday dashboard
     this.addCommand({
       id: 'open-birthday-view',
-      name: '打开生日倒计时面板',
+      name: '打开生日面板',
       callback: () => this.activateView(),
     });
 
-    // Register event for data changes - refresh view
+    // Watch for file changes to refresh the view
     this.registerEvent(
-      this.app.vault.on('modify', () => {
-        // No-op, but keeps the event system working
+      this.app.vault.on('modify', (file) => {
+        if (file.path === this.settings.birthdayFilePath) {
+          this.refreshView();
+        }
       })
     );
 
-    // Register settings change to update view
-    this.app.metadataCache.on('resolved', () => {});
+    // Watch for metadata cache resolve (file fully loaded)
+    this.registerEvent(
+      this.app.metadataCache.on('resolved', () => {
+        // Triggered when all files have been indexed
+      })
+    );
 
     // Activate view if it was previously open
     this.app.workspace.onLayoutReady(() => {
@@ -69,16 +75,9 @@ export default class BirthdayPlugin extends Plugin {
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
-        }, 60 * 60 * 1000) // Every hour
+        }, 60 * 60 * 1000)
       );
     });
-
-    // Also refresh when workspace changes
-    this.registerEvent(
-      this.app.workspace.on('layout-change', () => {
-        this.refreshView();
-      })
-    );
   }
 
   async onunload(): Promise<void> {
@@ -95,40 +94,73 @@ export default class BirthdayPlugin extends Plugin {
   }
 
   /**
-   * Add a new birthday entry
+   * Read birthdays from the configured markdown file
    */
-  addBirthday(entry: BirthdayEntry): void {
-    this.settings.birthdays.push(entry);
-    this.saveSettings();
-    new Notice(`已添加 ${entry.name} 的生日记录 🎉`);
-  }
+  async readBirthdaysFromFile(): Promise<BirthdayEntry[]> {
+    const path = this.settings.birthdayFilePath;
+    try {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) {
+        return [];
+      }
 
-  /**
-   * Update an existing birthday entry
-   */
-  updateBirthday(updated: BirthdayEntry): void {
-    const index = this.settings.birthdays.findIndex((e) => e.id === updated.id);
-    if (index !== -1) {
-      this.settings.birthdays[index] = updated;
-      this.saveSettings();
-      new Notice(`已更新 ${updated.name} 的生日记录 ✅`);
+      const content = await this.app.vault.read(file);
+
+      // Extract YAML frontmatter
+      const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      if (!frontmatterMatch) {
+        return [];
+      }
+
+      const yamlStr = frontmatterMatch[1];
+      const parsed = parseYaml(yamlStr);
+      return parsed?.birthdays ?? [];
+    } catch (e) {
+      console.error('Failed to read birthdays from file:', e);
+      return [];
     }
   }
 
   /**
-   * Remove a birthday entry by ID
+   * Write birthdays to the configured markdown file
    */
-  removeBirthday(id: string): void {
-    const entry = this.settings.birthdays.find((e) => e.id === id);
-    this.settings.birthdays = this.settings.birthdays.filter((e) => e.id !== id);
-    this.saveSettings();
-    if (entry) {
-      new Notice(`已删除 ${entry.name} 的生日记录 🗑️`);
+  async writeBirthdaysToFile(entries: BirthdayEntry[]): Promise<void> {
+    const path = this.settings.birthdayFilePath;
+    const normalizedPath = normalizePath(path);
+
+    try {
+      const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
+      let body = '';
+
+      if (existingFile instanceof TFile) {
+        const content = await this.app.vault.read(existingFile);
+        // Extract body after frontmatter
+        const bodyMatch = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '');
+        if (bodyMatch !== content) {
+          body = bodyMatch;
+        } else {
+          body = content;
+        }
+      }
+
+      const yamlObj = { birthdays: entries };
+      const yamlStr = stringifyYaml(yamlObj);
+      const newContent = `---\n${yamlStr}---\n\n${body}`;
+
+      if (existingFile instanceof TFile) {
+        await this.app.vault.modify(existingFile, newContent);
+      } else {
+        // Create the file (and parent folders if needed)
+        await this.app.vault.create(normalizedPath, newContent);
+      }
+    } catch (e) {
+      console.error('Failed to write birthdays to file:', e);
+      new Notice('写入生日文件失败，请检查文件路径和权限。');
     }
   }
 
   /**
-   * Activate the birthday sidebar view
+   * Activate the birthday dashboard view in the main content area
    */
   async activateView(): Promise<void> {
     const { workspace } = this.app;
@@ -137,11 +169,17 @@ export default class BirthdayPlugin extends Plugin {
     const existing = workspace.getLeavesOfType(VIEW_TYPE_BIRTHDAY);
     if (existing.length > 0) {
       workspace.revealLeaf(existing[0]);
+      // Refresh data in case it changed
+      const view = existing[0].view;
+      if (view instanceof BirthdayDashboardView) {
+        await view.refreshData();
+        view.render();
+      }
       return;
     }
 
-    // Create new leaf in right sidebar
-    const leaf = workspace.getRightLeaf(false);
+    // Create new leaf in the main content area
+    const leaf = workspace.getLeaf(true);
     if (leaf) {
       await leaf.setViewState({
         type: VIEW_TYPE_BIRTHDAY,
@@ -158,22 +196,23 @@ export default class BirthdayPlugin extends Plugin {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BIRTHDAY);
     if (leaves.length > 0) {
       const view = leaves[0].view;
-      if (view instanceof BirthdayView) {
+      if (view instanceof BirthdayDashboardView) {
         this.view = view;
-        this.view.updateSettings(this.settings);
       }
     }
   }
 
   /**
-   * Refresh the view with current settings
+   * Refresh the view with current data
    */
-  private refreshView(): void {
+  private async refreshView(): Promise<void> {
     if (this.view) {
-      this.view.updateSettings(this.settings);
+      await this.view.onFileChanged();
     } else {
-      // Try to find existing view
       this.initView();
+      if (this.view) {
+        await this.view.onFileChanged();
+      }
     }
   }
 }

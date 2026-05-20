@@ -1,36 +1,103 @@
-/* Birthday View Container */
-.birthday-view-container {
-  padding: 12px 16px;
+/* ========== Dashboard Container ========== */
+.birthday-dashboard-container {
+  padding: 16px 24px;
   height: 100%;
   overflow-y: auto;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-.birthday-view-header h2 {
-  margin: 0 0 16px 0;
-  font-size: 1.2em;
-  text-align: center;
-  padding-bottom: 8px;
+/* ========== Header & Mode Toggle ========== */
+.birthday-dashboard-header {
+  margin-bottom: 16px;
+}
+
+.birthday-dashboard-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.birthday-view-empty {
+.birthday-dashboard-title-row h2 {
+  margin: 0;
+  font-size: 1.3em;
+}
+
+.birthday-mode-toggle {
+  display: flex;
+  gap: 4px;
+  background: var(--background-secondary);
+  border-radius: 6px;
+  padding: 3px;
+}
+
+.birthday-mode-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.birthday-mode-btn:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.birthday-mode-btn.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* ========== Dashboard Content ========== */
+.birthday-dashboard-content {
+  margin-top: 8px;
+}
+
+.birthday-add-btn {
+  width: 100%;
+  padding: 10px 16px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95em;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: opacity 0.15s ease;
+}
+
+.birthday-add-btn:hover {
+  opacity: 0.9;
+}
+
+/* Empty State */
+.birthday-empty-state {
   text-align: center;
-  padding: 32px 16px;
+  padding: 48px 16px;
   color: var(--text-muted);
 }
 
-.birthday-view-empty p {
+.birthday-empty-state p {
   margin: 8px 0;
 }
 
 /* Sections */
 .birthday-section {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .birthday-section-title {
-  font-size: 0.9em;
-  margin: 0 0 8px 0;
+  font-size: 0.85em;
+  margin: 0 0 10px 0;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -41,11 +108,11 @@
   font-weight: bold;
 }
 
-/* Entry Card */
+/* ========== Entry Cards ========== */
 .birthday-entry-card {
   background: var(--background-primary-alt);
   border-radius: 8px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   margin-bottom: 8px;
   border: 1px solid var(--background-modifier-border);
   transition: background 0.2s ease;
@@ -61,18 +128,26 @@
   border-width: 1.5px;
 }
 
-/* Card Top Row */
+/* Top Row */
 .birthday-entry-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 4px;
 }
 
 .birthday-entry-name {
-  font-size: 1em;
+  font-size: 1.05em;
   font-weight: 600;
   color: var(--text-normal);
+}
+
+.birthday-entry-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .birthday-entry-days {
@@ -92,7 +167,34 @@
   color: var(--text-muted);
 }
 
-/* Card Bottom Row */
+/* Card Actions */
+.birthday-card-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.birthday-action-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  cursor: pointer;
+  font-size: 0.9em;
+  border-radius: 4px;
+  opacity: 0.5;
+  transition: opacity 0.15s ease, background 0.15s ease;
+  line-height: 1;
+}
+
+.birthday-action-btn:hover {
+  opacity: 1;
+  background: var(--background-modifier-hover);
+}
+
+.birthday-action-btn.delete:hover {
+  background: rgba(255, 0, 0, 0.1);
+}
+
+/* Bottom Row */
 .birthday-entry-bottom {
   display: flex;
   align-items: center;
@@ -111,20 +213,26 @@
   font-style: italic;
 }
 
-/* Settings Tab */
+/* ========== Markdown Preview ========== */
+.birthday-md-preview {
+  margin-top: 8px;
+  padding: 8px 0;
+}
+
+/* ========== Settings ========== */
 .birthday-settings-desc {
   color: var(--text-muted);
   font-size: 0.9em;
   margin-bottom: 16px;
 }
 
-.birthday-empty-hint {
-  text-align: center;
+.birthday-settings-hint {
   color: var(--text-muted);
-  margin-top: 32px;
+  font-size: 0.85em;
+  margin-top: 16px;
 }
 
-/* Modal Form */
+/* ========== Modal ========== */
 .birthday-modal-form {
   padding: 8px 0;
 }
