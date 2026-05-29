@@ -1,6 +1,6 @@
 {
   "name": "obsidian-birthday-plugin",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Track friends' birthdays (Gregorian & Lunar) with countdown panel",
   "main": "main.js",
   "scripts": {
