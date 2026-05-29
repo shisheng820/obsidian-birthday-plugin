@@ -26,16 +26,18 @@ __export(main_exports, {
   default: () => BirthdayPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian4 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 
 // src/types.ts
 var DEFAULT_SETTINGS = {
-  birthdayFilePath: "\u751F\u65E5.md"
+  birthdayFilePath: "\u751F\u65E5.md",
+  viewMode: "card",
+  cardStyle: "minimal"
 };
 var VIEW_TYPE_BIRTHDAY = "birthday-dashboard";
-var CALENDAR_TYPE_OPTIONS = [
-  { value: "gregorian", label: "\u516C\u5386" },
-  { value: "lunar", label: "\u519C\u5386" }
+var CARD_STYLE_OPTIONS = [
+  { value: "minimal", label: "\u6781\u7B80\u98CE\u683C" },
+  { value: "poker", label: "\u6251\u514B\u724C\u98CE\u683C" }
 ];
 
 // src/settings.ts
@@ -49,14 +51,20 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl("h2", { text: "\u751F\u65E5\u8FFD\u8E2A\u8BBE\u7F6E" });
-    containerEl.createEl("p", {
-      text: "\u914D\u7F6E\u751F\u65E5\u6570\u636E\u7684\u5B58\u50A8\u6587\u4EF6\u8DEF\u5F84\u3002\u6570\u636E\u4FDD\u5B58\u5728 Markdown \u6587\u4EF6\u5F00\u5934\u7684 YAML frontmatter \u4E2D\u3002",
-      cls: "birthday-settings-desc"
-    });
     new import_obsidian.Setting(containerEl).setName("\u751F\u65E5\u8BB0\u5F55\u6587\u4EF6").setDesc('\u76F8\u5BF9\u4E8E\u5E93\u6839\u76EE\u5F55\u7684\u8DEF\u5F84\uFF0C\u9ED8\u8BA4\u4E3A "\u751F\u65E5.md"').addText((text) => {
       text.setPlaceholder("\u751F\u65E5.md").setValue(this.plugin.settings.birthdayFilePath).onChange(async (value) => {
         const path = value.trim() || "\u751F\u65E5.md";
         this.plugin.settings.birthdayFilePath = (0, import_obsidian.normalizePath)(path);
+        await this.plugin.saveSettings();
+      });
+    });
+    new import_obsidian.Setting(containerEl).setName("\u5361\u7247\u6837\u5F0F").setDesc("\u6781\u7B80\u98CE\u683C\uFF1A\u6570\u7801\u7BA1\u6570\u5B57 + \u8FDB\u5EA6\u6761\u3002\u6251\u514B\u724C\u98CE\u683C\uFF1A\u534A\u5F27\u901F\u5EA6\u8868 + \u82B1\u8272\u88C5\u9970\u3002").addDropdown((dropdown) => {
+      for (const opt of CARD_STYLE_OPTIONS) {
+        dropdown.addOption(opt.value, opt.label);
+      }
+      dropdown.setValue(this.plugin.settings.cardStyle);
+      dropdown.onChange(async (value) => {
+        this.plugin.settings.cardStyle = value;
         await this.plugin.saveSettings();
       });
     });
@@ -69,7 +77,7 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
 };
 
 // src/views.ts
-var import_obsidian3 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // node_modules/lunar/dist/index.js
 var LunarError = class extends Error {
@@ -82,6 +90,12 @@ var InvalidLunarDateError = class extends LunarError {
   constructor(message) {
     super(message);
     this.name = "InvalidLunarDateError";
+  }
+};
+var InvalidGregorianDateError = class extends LunarError {
+  constructor(message) {
+    super(message);
+    this.name = "InvalidGregorianDateError";
   }
 };
 var MIN_SUPPORTED_YEAR = 1890;
@@ -133,6 +147,43 @@ function validateDay(day) {
   if (day < 1 || day > 30) {
     throw new InvalidLunarDateError("\u519C\u5386\u65E5\u671F\u5FC5\u987B\u4F4D\u4E8E 1-30 \u4E4B\u95F4");
   }
+}
+function normalizeGregorianInput(input) {
+  if (input instanceof Date) {
+    return ensureValidDate(new Date(input.getTime()));
+  }
+  if (typeof input === "number") {
+    return ensureValidDate(new Date(input));
+  }
+  if (isPlainObject(input)) {
+    return fromFields(input);
+  }
+  throw new InvalidGregorianDateError("\u65E0\u6CD5\u8BC6\u522B\u7684\u516C\u5386\u8F93\u5165\u683C\u5F0F");
+}
+function ensureValidDate(date) {
+  if (Number.isNaN(date.getTime())) {
+    throw new InvalidGregorianDateError("\u65E0\u6548\u7684\u65F6\u95F4\u503C");
+  }
+  return date;
+}
+function fromFields({ year, month, day }) {
+  if (![year, month, day].every(Number.isInteger)) {
+    throw new InvalidGregorianDateError("\u516C\u5386\u5E74\u6708\u65E5\u9700\u4E3A\u6574\u6570");
+  }
+  if (month < 1 || month > 12) {
+    throw new InvalidGregorianDateError("\u516C\u5386\u6708\u4EFD\u9700\u4F4D\u4E8E 1-12 \u4E4B\u95F4");
+  }
+  if (day < 1 || day > 31) {
+    throw new InvalidGregorianDateError("\u516C\u5386\u65E5\u671F\u9700\u4F4D\u4E8E 1-31 \u4E4B\u95F4");
+  }
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) {
+    throw new InvalidGregorianDateError("\u516C\u5386\u65E5\u671F\u4E0D\u5B58\u5728");
+  }
+  return candidate;
+}
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object";
 }
 var DATA_YEAR_MIN = 1890;
 var DATA_YEAR_MAX = 2100;
@@ -492,6 +543,7 @@ var SOLAR_TERM_DEGREES = Object.freeze([
   504758
 ]);
 var MONTH_BIT_MASK = (1 << 13) - 1;
+var MS_PER_DAY = 864e5;
 var cache = /* @__PURE__ */ new Map();
 function getYearInfo(year) {
   if (year < DATA_YEAR_MIN || year > DATA_YEAR_MAX) {
@@ -522,6 +574,9 @@ function getSegmentDays(info, segmentIndex) {
 function getYearStartTimestamp(info) {
   return Date.UTC(info.year, info.startMonth, info.startDay);
 }
+function diffDaysFromYearStart(date, startTimestamp) {
+  return Math.floor((date.getTime() - startTimestamp) / MS_PER_DAY);
+}
 function getAccumulatedDaysBeforeSegment(info, segmentIndex) {
   let total = 0;
   for (let i = 0; i < segmentIndex; i += 1) {
@@ -531,6 +586,10 @@ function getAccumulatedDaysBeforeSegment(info, segmentIndex) {
 }
 var dateFormatterCache = /* @__PURE__ */ new Map();
 var MS_PER_DAY2 = 864e5;
+function toTimeZoneDate(date, timeZone) {
+  const parts = getZonedDateParts(date, timeZone);
+  return partsToUTC(parts);
+}
 function alignDateToTimeZone(date, timeZone) {
   const targetParts = {
     year: date.getUTCFullYear(),
@@ -583,6 +642,37 @@ function dayNumber(parts) {
 }
 var DEFAULT_TIMEZONE = "Asia/Shanghai";
 var MS_PER_DAY3 = 864e5;
+function toLunar(input, options = {}) {
+  var _a;
+  const source = normalizeGregorianInput(input);
+  const timezone = (_a = options.timezone) != null ? _a : DEFAULT_TIMEZONE;
+  const localDate = toTimeZoneDate(source, timezone);
+  const { year, info, firstDayTimestamp } = resolveLunarYear(localDate);
+  const diffDays = diffDaysFromYearStart(localDate, firstDayTimestamp);
+  let accumulatedDays = 0;
+  let monthIndex = 0;
+  let monthLength = 0;
+  const totalSegments = getSegmentCount(info);
+  while (monthIndex < totalSegments) {
+    monthLength = getSegmentDays(info, monthIndex);
+    accumulatedDays += monthLength;
+    if (diffDays < accumulatedDays) {
+      break;
+    }
+    monthIndex += 1;
+  }
+  if (monthIndex === totalSegments) {
+    throw new InvalidGregorianDateError("\u65E0\u6CD5\u5339\u914D\u5BF9\u5E94\u7684\u519C\u5386\u65E5\u671F");
+  }
+  const day = monthLength - (accumulatedDays - diffDays) + 1;
+  const { isLeap, displayMonthIndex } = resolveLeapMonth(info, monthIndex);
+  const month = displayMonthIndex + 1;
+  return {
+    lunar: createLunarDate({ year, month, day, isLeapMonth: isLeap }),
+    source,
+    metadata: { timezone }
+  };
+}
 function toGregorian(input, options = {}) {
   var _a;
   const lunar = createLunarDate(input);
@@ -600,6 +690,36 @@ function toGregorian(input, options = {}) {
     source: lunar,
     metadata: { timezone }
   };
+}
+function resolveLunarYear(date) {
+  let targetYear = date.getUTCFullYear();
+  if (targetYear < DATA_YEAR_MIN || targetYear > DATA_YEAR_MAX) {
+    throw new InvalidGregorianDateError(`\u4EC5\u652F\u6301\u516C\u5386 ${DATA_YEAR_MIN}-${DATA_YEAR_MAX} \u5E74\u8303\u56F4\u5185\u7684\u65E5\u671F`);
+  }
+  let info = getYearInfo(targetYear);
+  let firstDayTimestamp = getYearStartTimestamp(info);
+  if (date.getTime() < firstDayTimestamp) {
+    targetYear -= 1;
+    if (targetYear < DATA_YEAR_MIN) {
+      throw new InvalidGregorianDateError(`\u4EC5\u652F\u6301\u516C\u5386 ${DATA_YEAR_MIN}-${DATA_YEAR_MAX} \u5E74\u8303\u56F4\u5185\u7684\u65E5\u671F`);
+    }
+    info = getYearInfo(targetYear);
+    firstDayTimestamp = getYearStartTimestamp(info);
+  }
+  return { year: targetYear, info, firstDayTimestamp };
+}
+function resolveLeapMonth(info, monthIndex) {
+  let displayMonthIndex = monthIndex;
+  let isLeap = false;
+  if (info.hasLeapMonth && info.leapMonthIndex !== null) {
+    if (monthIndex === info.leapMonthIndex + 1) {
+      isLeap = true;
+    }
+    if (monthIndex > info.leapMonthIndex) {
+      displayMonthIndex -= 1;
+    }
+  }
+  return { isLeap, displayMonthIndex };
 }
 function resolveSegmentIndex(info, month, isLeap) {
   const zeroBasedMonth = month - 1;
@@ -762,107 +882,512 @@ function getCountdownLabel(days) {
     return `\u4EC5\u5269 ${days} \u5929`;
   return `\u8FD8\u6709 ${days} \u5929`;
 }
+var LUNAR_MONTH_NAMES2 = [
+  "\u6B63\u6708",
+  "\u4E8C\u6708",
+  "\u4E09\u6708",
+  "\u56DB\u6708",
+  "\u4E94\u6708",
+  "\u516D\u6708",
+  "\u4E03\u6708",
+  "\u516B\u6708",
+  "\u4E5D\u6708",
+  "\u5341\u6708",
+  "\u51AC\u6708",
+  "\u814A\u6708"
+];
+var LUNAR_DAY_NAMES2 = [
+  "\u521D\u4E00",
+  "\u521D\u4E8C",
+  "\u521D\u4E09",
+  "\u521D\u56DB",
+  "\u521D\u4E94",
+  "\u521D\u516D",
+  "\u521D\u4E03",
+  "\u521D\u516B",
+  "\u521D\u4E5D",
+  "\u521D\u5341",
+  "\u5341\u4E00",
+  "\u5341\u4E8C",
+  "\u5341\u4E09",
+  "\u5341\u56DB",
+  "\u5341\u4E94",
+  "\u5341\u516D",
+  "\u5341\u4E03",
+  "\u5341\u516B",
+  "\u5341\u4E5D",
+  "\u4E8C\u5341",
+  "\u5EFF\u4E00",
+  "\u5EFF\u4E8C",
+  "\u5EFF\u4E09",
+  "\u5EFF\u56DB",
+  "\u5EFF\u4E94",
+  "\u5EFF\u516D",
+  "\u5EFF\u4E03",
+  "\u5EFF\u516B",
+  "\u5EFF\u4E5D",
+  "\u4E09\u5341"
+];
+function getLunarMonthName(month, isLeap) {
+  const name = LUNAR_MONTH_NAMES2[month - 1] || `${month}\u6708`;
+  return isLeap ? `\u95F0${name}` : name;
+}
+function getLunarDayName(day) {
+  return LUNAR_DAY_NAMES2[day - 1] || `${day}`;
+}
+var WEEKDAY_NAMES = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
+function getWeekdayName(date) {
+  return `\u661F\u671F${WEEKDAY_NAMES[date.getDay()]}`;
+}
+function getDaysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+function getYearProgress(days) {
+  return Math.max(0, Math.min(1, 1 - days / 365));
+}
+
+// src/components/StatsBar.ts
+function renderStatsBar(container, birthdays) {
+  const bar = container.createDiv({ cls: "birthday-stats-bar" });
+  let todayCount = 0;
+  let within30Count = 0;
+  for (const entry of birthdays) {
+    const days = getDaysUntilNextBirthday(entry);
+    if (days === 0)
+      todayCount++;
+    else if (days !== null && days <= 30)
+      within30Count++;
+  }
+  const totalChip = bar.createDiv({ cls: "birthday-stats-chip" });
+  totalChip.createEl("span", { cls: "birthday-stats-num", text: String(birthdays.length) });
+  totalChip.createEl("span", { cls: "birthday-stats-label", text: "\u603B\u8BB0\u5F55" });
+  const todayChip = bar.createDiv({ cls: "birthday-stats-chip" });
+  if (todayCount > 0) {
+    todayChip.createEl("span", { cls: "birthday-stats-dot" });
+    todayChip.createEl("span", {
+      cls: "birthday-stats-num birthday-stats-today",
+      text: String(todayCount)
+    });
+  } else {
+    todayChip.createEl("span", { cls: "birthday-stats-num", text: "0" });
+  }
+  todayChip.createEl("span", { cls: "birthday-stats-label", text: "\u4ECA\u65E5\u751F\u65E5" });
+  const soonChip = bar.createDiv({ cls: "birthday-stats-chip" });
+  soonChip.createEl("span", {
+    cls: "birthday-stats-num birthday-stats-soon",
+    text: String(within30Count)
+  });
+  soonChip.createEl("span", { cls: "birthday-stats-label", text: "30\u5929\u5185" });
+}
+
+// src/components/CardMinimal.ts
+var import_obsidian5 = require("obsidian");
+
+// src/components/GaugeOdometer.ts
+var import_obsidian2 = require("obsidian");
+function renderGaugeOdometer(container, days) {
+  const wrapper = container.createDiv({ cls: "birthday-odo" });
+  if (days === null) {
+    const digitRow2 = wrapper.createDiv({ cls: "birthday-odo-digits" });
+    for (let i = 0; i < 3; i++) {
+      digitRow2.createDiv({ cls: "birthday-odo-digit", text: "?" });
+    }
+    wrapper.createDiv({ cls: "birthday-odo-label", text: "\u65E5\u671F\u65E0\u6548" });
+    return;
+  }
+  const isToday = days === 0;
+  const digitRow = wrapper.createDiv({ cls: "birthday-odo-digits" });
+  const digits = String(days).padStart(3, "0");
+  for (const ch of digits) {
+    digitRow.createDiv({
+      cls: `birthday-odo-digit${isToday ? " birthday-odo-today" : ""}`,
+      text: ch
+    });
+  }
+  const label = wrapper.createDiv({
+    cls: `birthday-odo-label${isToday ? " birthday-odo-label-today" : ""}`
+  });
+  if (isToday) {
+    const iconSpan = label.createEl("span");
+    (0, import_obsidian2.setIcon)(iconSpan, "cake");
+    label.append(" \u4ECA\u5929\uFF01");
+  } else {
+    label.setText("\u5929\u540E");
+  }
+}
 
 // src/modal.ts
-var import_obsidian2 = require("obsidian");
-var BirthdayEditModal = class extends import_obsidian2.Modal {
+var import_obsidian4 = require("obsidian");
+
+// src/components/DatePicker.ts
+var import_obsidian3 = require("obsidian");
+function renderDatePicker(opts) {
+  const { container, onChange } = opts;
+  let mode = opts.initialCalendarType === "lunar" || opts.initialCalendarType === "lunar-leap" ? "lunar" : "gregorian";
+  let isLeapMonth = opts.initialCalendarType === "lunar-leap";
+  const now = /* @__PURE__ */ new Date();
+  let gYear = now.getFullYear();
+  let gMonth = opts.initialMonth || now.getMonth() + 1;
+  let gDay = opts.initialDay || now.getDate();
+  let lunarMonth = opts.initialMonth || 5;
+  let lunarDay = opts.initialDay || 1;
+  if (opts.initialCalendarType === "lunar" || opts.initialCalendarType === "lunar-leap") {
+    try {
+      const result = toGregorian({ year: gYear, month: lunarMonth, day: lunarDay, isLeapMonth });
+      gYear = result.date.getUTCFullYear();
+      gMonth = result.date.getUTCMonth() + 1;
+      gDay = result.date.getUTCDate();
+    } catch (e) {
+    }
+  }
+  const picker = container.createDiv({ cls: "birthday-datepicker" });
+  function render() {
+    picker.empty();
+    const header = picker.createDiv({ cls: "dp-header" });
+    header.createEl("span", { cls: "dp-header-title", text: "\u9009\u62E9\u751F\u65E5\u65E5\u671F" });
+    const toggleGroup = header.createDiv({ cls: "dp-calendar-toggle" });
+    const gBtn = toggleGroup.createEl("button", {
+      cls: `dp-toggle-btn${mode === "gregorian" ? " active" : ""}`,
+      text: "\u516C\u5386"
+    });
+    gBtn.addEventListener("click", () => {
+      if (mode !== "gregorian") {
+        if (lunarMonth && lunarDay) {
+          try {
+            const result = toGregorian({ year: gYear, month: lunarMonth, day: lunarDay, isLeapMonth });
+            gYear = result.date.getUTCFullYear();
+            gMonth = result.date.getUTCMonth() + 1;
+            gDay = result.date.getUTCDate();
+          } catch (e) {
+          }
+        }
+        mode = "gregorian";
+        isLeapMonth = false;
+        render();
+      }
+    });
+    const lBtn = toggleGroup.createEl("button", {
+      cls: `dp-toggle-btn${mode === "lunar" ? " active" : ""}`,
+      text: "\u519C\u5386"
+    });
+    lBtn.addEventListener("click", () => {
+      if (mode !== "lunar") {
+        try {
+          const result = toLunar({ year: gYear, month: gMonth, day: gDay });
+          lunarMonth = result.lunar.month;
+          lunarDay = result.lunar.day;
+          isLeapMonth = result.lunar.isLeapMonth;
+        } catch (e) {
+        }
+        mode = "lunar";
+        render();
+      }
+    });
+    if (mode === "lunar") {
+      const leapDropdown = toggleGroup.createEl("select", { cls: "dp-leap-select" });
+      leapDropdown.createEl("option", { value: "normal", text: "\u6B63\u6708" });
+      let hasLeap = false;
+      for (let m = 1; m <= 12; m++) {
+        try {
+          const testDate = toGregorian({ year: gYear, month: m, day: 1, isLeapMonth: true });
+          if (testDate) {
+            hasLeap = true;
+            const leapName = getLunarMonthName(m, true);
+            const opt = leapDropdown.createEl("option", { value: `leap-${m}`, text: leapName });
+            if (isLeapMonth && lunarMonth === m)
+              opt.selected = true;
+          }
+        } catch (e) {
+        }
+      }
+      if (!hasLeap) {
+        leapDropdown.style.display = "none";
+      }
+      leapDropdown.addEventListener("change", () => {
+        const val = leapDropdown.value;
+        if (val === "normal") {
+          isLeapMonth = false;
+        } else {
+          const m = parseInt(val.replace("leap-", ""));
+          lunarMonth = m;
+          isLeapMonth = true;
+        }
+        render();
+      });
+    }
+    const nav = picker.createDiv({ cls: "dp-nav" });
+    const prevBtn = nav.createEl("button", { cls: "dp-nav-btn" });
+    (0, import_obsidian3.setIcon)(prevBtn, "chevron-left");
+    prevBtn.addEventListener("click", () => {
+      if (mode === "gregorian") {
+        gMonth--;
+        if (gMonth < 1) {
+          gMonth = 12;
+          gYear--;
+        }
+      } else {
+        lunarMonth--;
+        if (lunarMonth < 1) {
+          lunarMonth = 12;
+        }
+        isLeapMonth = false;
+      }
+      render();
+    });
+    if (mode === "gregorian") {
+      nav.createEl("span", { cls: "dp-nav-label", text: `${gYear}\u5E74 ${gMonth}\u6708` });
+    } else {
+      nav.createEl("span", { cls: "dp-nav-label", text: getLunarMonthName(lunarMonth, isLeapMonth) });
+    }
+    const nextBtn = nav.createEl("button", { cls: "dp-nav-btn" });
+    (0, import_obsidian3.setIcon)(nextBtn, "chevron-right");
+    nextBtn.addEventListener("click", () => {
+      if (mode === "gregorian") {
+        gMonth++;
+        if (gMonth > 12) {
+          gMonth = 1;
+          gYear++;
+        }
+      } else {
+        lunarMonth++;
+        if (lunarMonth > 12) {
+          lunarMonth = 1;
+        }
+        isLeapMonth = false;
+      }
+      render();
+    });
+    const quickRow = picker.createDiv({ cls: "dp-quick-row" });
+    if (mode === "gregorian") {
+      const monthInput = quickRow.createEl("input", { cls: "dp-quick-input", type: "number", value: String(gMonth) });
+      monthInput.setAttribute("min", "1");
+      monthInput.setAttribute("max", "12");
+      quickRow.createEl("span", { text: "\u6708" });
+      const dayInput = quickRow.createEl("input", { cls: "dp-quick-input", type: "number", value: String(gDay) });
+      dayInput.setAttribute("min", "1");
+      dayInput.setAttribute("max", "31");
+      quickRow.createEl("span", { text: "\u65E5" });
+      monthInput.addEventListener("change", () => {
+        const v = parseInt(monthInput.value);
+        if (v >= 1 && v <= 12) {
+          gMonth = v;
+          render();
+        }
+      });
+      dayInput.addEventListener("change", () => {
+        const v = parseInt(dayInput.value);
+        if (v >= 1 && v <= 31) {
+          gDay = v;
+          render();
+        }
+      });
+    }
+    if (mode === "gregorian") {
+      renderGregorianGrid(picker, gYear, gMonth, gDay, (newDay) => {
+        gDay = newDay;
+        emitChange();
+        render();
+      });
+    } else {
+      renderLunarGrid(picker, lunarMonth, lunarDay, isLeapMonth, gYear, (newDay) => {
+        lunarDay = newDay;
+        emitChange();
+        render();
+      });
+    }
+    renderFooter(picker);
+  }
+  function renderGregorianGrid(parent, year, month, selectedDay, onSelect) {
+    const weekdays = parent.createDiv({ cls: "dp-weekdays" });
+    for (const name of WEEKDAY_NAMES) {
+      weekdays.createEl("div", { cls: "dp-weekday", text: name });
+    }
+    const grid = parent.createDiv({ cls: "dp-grid" });
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const daysInMonth = getDaysInMonth(year, month);
+    const prevMonthDays = getDaysInMonth(year, month === 1 ? 12 : month - 1);
+    const todayDate = /* @__PURE__ */ new Date();
+    const isCurrentMonth = todayDate.getFullYear() === year && todayDate.getMonth() + 1 === month;
+    for (let i = firstDay - 1; i >= 0; i--) {
+      grid.createEl("button", { cls: "dp-day other-month", text: String(prevMonthDays - i) });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const classes = ["dp-day"];
+      if (d === selectedDay)
+        classes.push("selected");
+      if (isCurrentMonth && d === todayDate.getDate())
+        classes.push("today");
+      const btn = grid.createEl("button", { cls: classes.join(" "), text: String(d) });
+      btn.addEventListener("click", () => onSelect(d));
+    }
+    const totalCells = firstDay + daysInMonth;
+    const remaining = totalCells % 7 === 0 ? 0 : 7 - totalCells % 7;
+    for (let d = 1; d <= remaining; d++) {
+      grid.createEl("button", { cls: "dp-day other-month", text: String(d) });
+    }
+  }
+  function renderLunarGrid(parent, month, selectedDay, isLeap, year, onSelect) {
+    const weekdays = parent.createDiv({ cls: "dp-weekdays" });
+    const shortNames = ["\u521D", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
+    for (const name of shortNames) {
+      weekdays.createEl("div", { cls: "dp-weekday", text: name });
+    }
+    const grid = parent.createDiv({ cls: "dp-grid" });
+    for (let d = 1; d <= 30; d++) {
+      const classes = ["dp-day"];
+      if (d === selectedDay)
+        classes.push("selected");
+      let dayExists = true;
+      try {
+        toGregorian({ year, month, day: d, isLeapMonth: isLeap });
+      } catch (e) {
+        dayExists = false;
+      }
+      if (!dayExists)
+        classes.push("other-month");
+      const btn = grid.createEl("button", {
+        cls: classes.join(" "),
+        text: getLunarDayName(d)
+      });
+      if (dayExists) {
+        btn.addEventListener("click", () => onSelect(d));
+      }
+    }
+  }
+  function renderFooter(parent) {
+    const footer = parent.createDiv({ cls: "dp-footer" });
+    const info = footer.createDiv({ cls: "dp-footer-info" });
+    if (mode === "gregorian") {
+      info.createEl("span", { cls: "dp-info-selected", text: `\u5DF2\u9009: ${gMonth}\u6708${gDay}\u65E5` });
+      try {
+        const lunarResult = toLunar({ year: gYear, month: gMonth, day: gDay });
+        const lunarStr = getLunarMonthName(lunarResult.lunar.month, lunarResult.lunar.isLeapMonth) + getLunarDayName(lunarResult.lunar.day);
+        const weekday = getWeekdayName(new Date(gYear, gMonth - 1, gDay));
+        info.createEl("span", { cls: "dp-info-equiv", text: `= \u519C\u5386 ${lunarStr}  ${weekday}` });
+      } catch (e) {
+      }
+    } else {
+      const lunarStr = getLunarMonthName(lunarMonth, isLeapMonth) + getLunarDayName(lunarDay);
+      info.createEl("span", { cls: "dp-info-selected", text: `\u5DF2\u9009: \u519C\u5386 ${lunarStr}` });
+      try {
+        const gResult = toGregorian({ year: gYear, month: lunarMonth, day: lunarDay, isLeapMonth });
+        const gDate = gResult.date;
+        const gStr = `${gDate.getUTCMonth() + 1}\u6708${gDate.getUTCDate()}\u65E5`;
+        const weekday = getWeekdayName(gDate);
+        info.createEl("span", { cls: "dp-info-equiv", text: `= \u516C\u5386 ${gStr}  ${weekday}` });
+      } catch (e) {
+      }
+    }
+    const todayBtn = footer.createEl("button", { cls: "dp-today-btn", text: "\u4ECA\u5929" });
+    todayBtn.addEventListener("click", () => {
+      const today = /* @__PURE__ */ new Date();
+      if (mode === "gregorian") {
+        gYear = today.getFullYear();
+        gMonth = today.getMonth() + 1;
+        gDay = today.getDate();
+      } else {
+        try {
+          const result = toLunar({ year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() });
+          lunarMonth = result.lunar.month;
+          lunarDay = result.lunar.day;
+          isLeapMonth = result.lunar.isLeapMonth;
+          gYear = today.getFullYear();
+        } catch (e) {
+        }
+      }
+      emitChange();
+      render();
+    });
+  }
+  function emitChange() {
+    if (mode === "gregorian") {
+      onChange({ month: gMonth, day: gDay, calendarType: "gregorian" });
+    } else {
+      onChange({
+        month: lunarMonth,
+        day: lunarDay,
+        calendarType: isLeapMonth ? "lunar-leap" : "lunar"
+      });
+    }
+  }
+  render();
+  emitChange();
+}
+
+// src/modal.ts
+var BirthdayEditModal = class extends import_obsidian4.Modal {
   constructor(app, onSave, entry) {
     super(app);
+    this.datePickerResult = null;
     this.entry = entry;
     this.onSave = onSave;
   }
   onOpen() {
+    var _a, _b, _c;
     const { contentEl } = this;
     const isEdit = !!this.entry;
     this.titleEl.setText(isEdit ? `\u7F16\u8F91 ${this.entry.name} \u7684\u751F\u65E5` : "\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55");
     const formEl = contentEl.createDiv({ cls: "birthday-modal-form" });
-    new import_obsidian2.Setting(formEl).setName("\u540D\u5B57").setDesc("\u597D\u53CB\u7684\u540D\u5B57").addText((text) => {
+    const pickerContainer = formEl.createDiv({ cls: "birthday-modal-datepicker" });
+    renderDatePicker({
+      container: pickerContainer,
+      initialMonth: (_a = this.entry) == null ? void 0 : _a.month,
+      initialDay: (_b = this.entry) == null ? void 0 : _b.day,
+      initialCalendarType: (_c = this.entry) == null ? void 0 : _c.calendarType,
+      onChange: (result) => {
+        this.datePickerResult = result;
+      }
+    });
+    new import_obsidian4.Setting(formEl).setName("\u540D\u5B57").setDesc("\u597D\u53CB\u7684\u540D\u5B57").addText((text) => {
       this.nameEl = text.inputEl;
       text.setPlaceholder("\u8BF7\u8F93\u5165\u540D\u5B57");
       if (this.entry)
         text.setValue(this.entry.name);
     });
-    new import_obsidian2.Setting(formEl).setName("\u51FA\u751F\u5E74\u4EFD\uFF08\u53EF\u9009\uFF09").setDesc("\u7528\u4E8E\u8BA1\u7B97\u5E74\u9F84").addText((text) => {
-      var _a;
+    new import_obsidian4.Setting(formEl).setName("\u51FA\u751F\u5E74\u4EFD\uFF08\u53EF\u9009\uFF09").setDesc("\u7528\u4E8E\u8BA1\u7B97\u5E74\u9F84").addText((text) => {
+      var _a2;
       this.birthYearEl = text.inputEl;
       text.setPlaceholder("\u4F8B\u5982: 1990");
       text.inputEl.type = "number";
       text.inputEl.min = "1900";
       text.inputEl.max = (/* @__PURE__ */ new Date()).getFullYear().toString();
-      if ((_a = this.entry) == null ? void 0 : _a.birthYear)
+      if ((_a2 = this.entry) == null ? void 0 : _a2.birthYear)
         text.setValue(String(this.entry.birthYear));
     });
-    new import_obsidian2.Setting(formEl).setName("\u6708\u4EFD").setDesc("1-12").addText((text) => {
-      this.monthEl = text.inputEl;
-      text.setPlaceholder("\u4F8B\u5982: 5");
-      text.inputEl.type = "number";
-      text.inputEl.min = "1";
-      text.inputEl.max = "12";
-      if (this.entry)
-        text.setValue(String(this.entry.month));
-    });
-    new import_obsidian2.Setting(formEl).setName("\u65E5\u671F").setDesc("1-31").addText((text) => {
-      this.dayEl = text.inputEl;
-      text.setPlaceholder("\u4F8B\u5982: 20");
-      text.inputEl.type = "number";
-      text.inputEl.min = "1";
-      text.inputEl.max = "31";
-      if (this.entry)
-        text.setValue(String(this.entry.day));
-    });
-    new import_obsidian2.Setting(formEl).setName("\u5386\u6CD5\u7C7B\u578B").setDesc("\u516C\u5386\u6216\u519C\u5386").addDropdown((dropdown) => {
-      this.calendarTypeEl = dropdown.selectEl;
-      for (const opt of CALENDAR_TYPE_OPTIONS) {
-        dropdown.addOption(opt.value, opt.label);
-      }
-      if (this.entry)
-        dropdown.setValue(this.entry.calendarType);
-    });
-    new import_obsidian2.Setting(formEl).setName("\u5907\u6CE8\uFF08\u53EF\u9009\uFF09").addTextArea((text) => {
+    new import_obsidian4.Setting(formEl).setName("\u5907\u6CE8\uFF08\u53EF\u9009\uFF09").addTextArea((text) => {
       this.notesEl = text.inputEl;
       text.setPlaceholder("\u5907\u6CE8\u4FE1\u606F...");
       if (this.entry)
         text.setValue(this.entry.notes);
     });
     const btnGroup = formEl.createDiv({ cls: "birthday-modal-buttons" });
-    new import_obsidian2.ButtonComponent(btnGroup).setButtonText(isEdit ? "\u4FDD\u5B58\u4FEE\u6539" : "\u6DFB\u52A0").setCta().onClick(() => this.saveEntry());
-    new import_obsidian2.ButtonComponent(btnGroup).setButtonText("\u53D6\u6D88").onClick(() => this.close());
+    new import_obsidian4.ButtonComponent(btnGroup).setButtonText(isEdit ? "\u4FDD\u5B58\u4FEE\u6539" : "\u6DFB\u52A0").setCta().onClick(() => this.saveEntry());
+    new import_obsidian4.ButtonComponent(btnGroup).setButtonText("\u53D6\u6D88").onClick(() => this.close());
   }
   saveEntry() {
     var _a, _b, _c, _d;
     const name = this.nameEl.value.trim();
-    const month = parseInt(this.monthEl.value);
-    const day = parseInt(this.dayEl.value);
     const birthYear = this.birthYearEl.value ? parseInt(this.birthYearEl.value) : void 0;
-    const calendarType = this.calendarTypeEl.value;
     const notes = this.notesEl.value.trim();
     if (!name) {
-      new import_obsidian2.Notice("\u8BF7\u8F93\u5165\u540D\u5B57");
+      new import_obsidian4.Notice("\u8BF7\u8F93\u5165\u540D\u5B57");
       return;
     }
-    if (isNaN(month) || month < 1 || month > 12) {
-      new import_obsidian2.Notice("\u6708\u4EFD\u5FC5\u987B\u5728 1-12 \u4E4B\u95F4");
-      return;
-    }
-    if (isNaN(day) || day < 1 || day > 31) {
-      new import_obsidian2.Notice("\u65E5\u671F\u5FC5\u987B\u5728 1-31 \u4E4B\u95F4");
+    if (!this.datePickerResult) {
+      new import_obsidian4.Notice("\u8BF7\u9009\u62E9\u751F\u65E5\u65E5\u671F");
       return;
     }
     if (birthYear !== void 0 && (isNaN(birthYear) || birthYear < 1900 || birthYear > (/* @__PURE__ */ new Date()).getFullYear())) {
-      new import_obsidian2.Notice("\u51FA\u751F\u5E74\u4EFD\u4E0D\u5408\u6CD5");
-      return;
-    }
-    if (calendarType === "lunar" && day > 30) {
-      new import_obsidian2.Notice("\u519C\u5386\u65E5\u671F\u6700\u5927\u4E3A 30");
+      new import_obsidian4.Notice("\u51FA\u751F\u5E74\u4EFD\u4E0D\u5408\u6CD5");
       return;
     }
     const entry = {
       id: (_b = (_a = this.entry) == null ? void 0 : _a.id) != null ? _b : generateId(),
       name,
       birthYear,
-      month,
-      day,
-      calendarType,
+      month: this.datePickerResult.month,
+      day: this.datePickerResult.day,
+      calendarType: this.datePickerResult.calendarType,
       notes,
       createdAt: (_d = (_c = this.entry) == null ? void 0 : _c.createdAt) != null ? _d : Date.now()
     };
@@ -875,14 +1400,253 @@ var BirthdayEditModal = class extends import_obsidian2.Modal {
   }
 };
 
+// src/components/CardMinimal.ts
+function renderCardMinimal(opts) {
+  const { app, container, entry, index, expandedCardId, onUpdate, birthdays } = opts;
+  const days = getDaysUntilNextBirthday(entry);
+  const age = getAge(entry);
+  const dateStr = formatBirthdayDate(entry);
+  const isToday = days === 0;
+  const isExpanded = expandedCardId === entry.id;
+  const card = container.createDiv({
+    cls: `birthday-card-minimal${isToday ? " is-today" : ""}${isExpanded ? " is-expanded" : ""}`
+  });
+  card.addEventListener("click", () => {
+    card.dispatchEvent(new CustomEvent("birthday-card-expand", {
+      detail: { entryId: entry.id },
+      bubbles: true
+    }));
+  });
+  const top = card.createDiv({ cls: "birthday-card-min-top" });
+  const nameRow = top.createDiv({ cls: "birthday-card-min-name-row" });
+  if (entry.pinned) {
+    const pinSpan = nameRow.createEl("span", { cls: "birthday-card-pin" });
+    (0, import_obsidian5.setIcon)(pinSpan, "pin");
+  }
+  nameRow.createEl("span", { text: entry.name, cls: "birthday-card-min-name" });
+  const dateLine = top.createDiv({ cls: "birthday-card-min-date" });
+  dateLine.setText(`${dateStr}${age !== null ? ` \xB7 ${age}\u5C81` : ""}`);
+  const middle = card.createDiv({ cls: "birthday-card-min-middle" });
+  renderGaugeOdometer(middle, days);
+  const progressFill = isToday ? 100 : days !== null ? getYearProgress(days) * 100 : 0;
+  const progressClass = isToday ? "soon" : days !== null && days <= 7 ? "soon" : days !== null && days <= 30 ? "normal" : "far";
+  const bar = middle.createDiv({ cls: "birthday-progress-bar" });
+  bar.createDiv({
+    cls: `birthday-progress-fill ${progressClass}`,
+    attr: { style: `width: ${progressFill}%` }
+  });
+  const bottom = card.createDiv({ cls: "birthday-card-min-bottom" });
+  const isLunar = entry.calendarType === "lunar" || entry.calendarType === "lunar-leap";
+  const tagLabel = entry.calendarType === "lunar-leap" ? "\u95F0\u519C\u5386" : isLunar ? "\u519C\u5386" : "\u516C\u5386";
+  bottom.createEl("span", {
+    cls: `birthday-card-tag ${isLunar ? "lunar" : "solar"}`,
+    text: tagLabel
+  });
+  if (isExpanded) {
+    const details = card.createDiv({ cls: "birthday-card-details" });
+    if (entry.notes) {
+      details.createEl("div", { text: entry.notes, cls: "birthday-card-notes" });
+    }
+    const actionRow = details.createDiv({ cls: "birthday-card-action-row" });
+    const editBtn = actionRow.createEl("button", { cls: "birthday-action-btn edit" });
+    (0, import_obsidian5.setIcon)(editBtn, "pencil");
+    editBtn.append(" \u7F16\u8F91");
+    editBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      new BirthdayEditModal(app, (updated) => {
+        const idx = birthdays.findIndex((b) => b.id === updated.id);
+        if (idx !== -1) {
+          birthdays[idx] = updated;
+          onUpdate([...birthdays]);
+        }
+      }, entry).open();
+    });
+    const pinBtn = actionRow.createEl("button", {
+      cls: `birthday-action-btn pin ${entry.pinned ? "is-pinned" : ""}`
+    });
+    (0, import_obsidian5.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
+    pinBtn.append(entry.pinned ? " \u53D6\u6D88\u7F6E\u9876" : " \u7F6E\u9876");
+    pinBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      entry.pinned = entry.pinned ? void 0 : true;
+      onUpdate([...birthdays]);
+    });
+    const delBtn = actionRow.createEl("button", { cls: "birthday-action-btn delete" });
+    (0, import_obsidian5.setIcon)(delBtn, "trash-2");
+    delBtn.append(" \u5220\u9664");
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const filtered = birthdays.filter((b) => b.id !== entry.id);
+      onUpdate(filtered);
+      new import_obsidian5.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
+    });
+  }
+}
+
+// src/components/CardPoker.ts
+var import_obsidian6 = require("obsidian");
+
+// src/components/GaugeSpeedometer.ts
+var SIZE = 100;
+var CENTER = SIZE / 2;
+var RADIUS = 38;
+var STROKE = 5;
+function arcPath(cx, cy, r) {
+  const startAngle = 135 * Math.PI / 180;
+  const endAngle = 405 * Math.PI / 180;
+  const x1 = cx + r * Math.cos(startAngle);
+  const y1 = cy + r * Math.sin(startAngle);
+  const x2 = cx + r * Math.cos(endAngle);
+  const y2 = cy + r * Math.sin(endAngle);
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 1 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+function arcLength(r) {
+  return 270 / 360 * 2 * Math.PI * r;
+}
+function renderGaugeSpeedometer(container, days) {
+  const wrapper = container.createDiv({ cls: "birthday-gauge" });
+  const totalLen = arcLength(RADIUS);
+  const pathD = arcPath(CENTER, CENTER, RADIUS);
+  let displayText;
+  let subText;
+  let fillRatio;
+  if (days === null) {
+    displayText = "?";
+    subText = "\u65E0\u6548";
+    fillRatio = 0;
+  } else if (days === 0) {
+    displayText = "";
+    subText = "";
+    fillRatio = 1;
+  } else {
+    displayText = String(days);
+    subText = "\u5929";
+    fillRatio = Math.max(0, Math.min(1, 1 - days / 365));
+  }
+  const offset = totalLen * (1 - fillRatio);
+  const isToday = days === 0;
+  const gradientId = `bd-gauge-grad-${Math.random().toString(36).substring(2, 8)}`;
+  wrapper.innerHTML = `
+    <svg width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="var(--interactive-accent)"/>
+          <stop offset="100%" stop-color="#ff6b9d"/>
+        </linearGradient>
+      </defs>
+      <path d="${pathD}" fill="none" stroke="var(--background-modifier-border)" stroke-width="${STROKE}" stroke-linecap="round"/>
+      <path d="${pathD}" fill="none" stroke="${isToday ? "var(--color-red)" : `url(#${gradientId})`}" stroke-width="${isToday ? 6 : STROKE}"
+        stroke-linecap="round" stroke-dasharray="${totalLen.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
+      <circle cx="${CENTER}" cy="${CENTER}" r="${RADIUS - 7}" fill="none" stroke="var(--background-modifier-border)" stroke-width="0.5" stroke-dasharray="1.5 8" opacity="0.5"/>
+      <circle cx="${CENTER}" cy="${CENTER - 5}" r="18" fill="var(--interactive-accent)" opacity="0.04"/>
+      ${isToday ? `
+        <text x="${CENTER}" y="${CENTER - 6}" text-anchor="middle" dominant-baseline="central" fill="var(--color-red)" font-size="16" font-weight="700">\u2605</text>
+        <text x="${CENTER}" y="${CENTER + 10}" text-anchor="middle" dominant-baseline="central" fill="var(--color-red)" font-size="9" font-weight="600">\u4ECA\u5929!</text>
+      ` : `
+        <text x="${CENTER}" y="${CENTER - 6}" text-anchor="middle" dominant-baseline="central" fill="var(--text-normal)" font-family="'JetBrains Mono', monospace" font-size="22" font-weight="700">${displayText}</text>
+        <text x="${CENTER}" y="${CENTER + 12}" text-anchor="middle" dominant-baseline="central" fill="var(--text-muted)" font-size="9" font-weight="500">${subText}</text>
+      `}
+      <text x="${CENTER}" y="${CENTER + 30}" text-anchor="middle" dominant-baseline="central" fill="${isToday ? "var(--color-red)" : "var(--text-muted)"}" font-size="7" font-weight="600" letter-spacing="0.5">${isToday ? "HAPPY BIRTHDAY" : "DAYS LEFT"}</text>
+    </svg>
+  `;
+}
+
+// src/components/CardPoker.ts
+var SUITS = ["\u2660", "\u2665", "\u2666", "\u2663"];
+function renderCardPoker(opts) {
+  const { app, container, entry, index, expandedCardId, onUpdate, birthdays } = opts;
+  const days = getDaysUntilNextBirthday(entry);
+  const age = getAge(entry);
+  const dateStr = formatBirthdayDate(entry);
+  const isToday = days === 0;
+  const isExpanded = expandedCardId === entry.id;
+  const suit = SUITS[index % SUITS.length];
+  const card = container.createDiv({
+    cls: `birthday-card-poker${isToday ? " is-today" : ""}${isExpanded ? " is-expanded" : ""}`
+  });
+  card.createEl("span", { cls: "birthday-card-corner top-left", text: suit });
+  card.createEl("span", { cls: "birthday-card-corner bottom-right", text: suit });
+  card.addEventListener("click", () => {
+    card.dispatchEvent(new CustomEvent("birthday-card-expand", {
+      detail: { entryId: entry.id },
+      bubbles: true
+    }));
+  });
+  const inner = card.createDiv({ cls: "birthday-card-poker-inner" });
+  const gaugeCol = inner.createDiv({ cls: "birthday-card-poker-gauge" });
+  renderGaugeSpeedometer(gaugeCol, days);
+  const infoCol = inner.createDiv({ cls: "birthday-card-poker-info" });
+  const nameRow = infoCol.createDiv({ cls: "birthday-card-poker-name-row" });
+  if (entry.pinned) {
+    const pinSpan = nameRow.createEl("span", { cls: "birthday-card-pin" });
+    (0, import_obsidian6.setIcon)(pinSpan, "pin");
+  }
+  nameRow.createEl("span", { text: entry.name, cls: "birthday-card-poker-name" });
+  infoCol.createEl("span", {
+    text: dateStr,
+    cls: "birthday-card-poker-date"
+  });
+  if (age !== null) {
+    infoCol.createEl("span", {
+      text: `${age}\u5C81`,
+      cls: "birthday-card-poker-age"
+    });
+  }
+  if (entry.notes) {
+    infoCol.createEl("span", {
+      text: entry.notes,
+      cls: "birthday-card-poker-notes"
+    });
+  }
+  if (isExpanded) {
+    const details = card.createDiv({ cls: "birthday-card-details" });
+    const actionRow = details.createDiv({ cls: "birthday-card-action-row" });
+    const editBtn = actionRow.createEl("button", { cls: "birthday-action-btn edit" });
+    (0, import_obsidian6.setIcon)(editBtn, "pencil");
+    editBtn.append(" \u7F16\u8F91");
+    editBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      new BirthdayEditModal(app, (updated) => {
+        const idx = birthdays.findIndex((b) => b.id === updated.id);
+        if (idx !== -1) {
+          birthdays[idx] = updated;
+          onUpdate([...birthdays]);
+        }
+      }, entry).open();
+    });
+    const pinBtn = actionRow.createEl("button", {
+      cls: `birthday-action-btn pin ${entry.pinned ? "is-pinned" : ""}`
+    });
+    (0, import_obsidian6.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
+    pinBtn.append(entry.pinned ? " \u53D6\u6D88\u7F6E\u9876" : " \u7F6E\u9876");
+    pinBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      entry.pinned = entry.pinned ? void 0 : true;
+      onUpdate([...birthdays]);
+    });
+    const delBtn = actionRow.createEl("button", { cls: "birthday-action-btn delete" });
+    (0, import_obsidian6.setIcon)(delBtn, "trash-2");
+    delBtn.append(" \u5220\u9664");
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const filtered = birthdays.filter((b) => b.id !== entry.id);
+      onUpdate(filtered);
+      new import_obsidian6.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
+    });
+  }
+}
+
 // src/views.ts
-var BirthdayDashboardView = class extends import_obsidian3.ItemView {
+var BirthdayDashboardView = class extends import_obsidian7.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.birthdays = [];
     this.isWriting = false;
+    this.viewMode = "card";
+    this.expandedCardId = null;
     this.plugin = plugin;
     this.icon = "cake";
+    this.viewMode = plugin.settings.viewMode;
   }
   getViewType() {
     return VIEW_TYPE_BIRTHDAY;
@@ -906,27 +1670,126 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
     containerEl.addClass("birthday-dashboard-container");
     this.renderHeader(containerEl);
     const content = containerEl.createDiv({ cls: "birthday-dashboard-content" });
-    this.renderDashboard(content);
+    renderStatsBar(content, this.birthdays);
+    if (this.viewMode === "card") {
+      this.renderCardView(content);
+    } else {
+      this.renderListView(content);
+    }
+    content.addEventListener("birthday-card-expand", (e) => {
+      const entryId = e.detail.entryId;
+      this.expandedCardId = this.expandedCardId === entryId ? null : entryId;
+      this.render();
+    });
   }
   renderHeader(container) {
     const header = container.createDiv({ cls: "birthday-dashboard-header" });
     const titleRow = header.createDiv({ cls: "birthday-dashboard-title-row" });
     const titleEl = titleRow.createEl("h2");
     const iconSpan = titleEl.createEl("span", { cls: "birthday-title-icon" });
-    (0, import_obsidian3.setIcon)(iconSpan, "cake");
+    (0, import_obsidian7.setIcon)(iconSpan, "cake");
     titleEl.append(" \u751F\u65E5\u5012\u8BA1\u65F6");
-  }
-  renderDashboard(container) {
-    const addBtnRow = container.createDiv({ cls: "birthday-add-row" });
-    const addBtn = addBtnRow.createEl("button", { cls: "birthday-add-btn" });
-    (0, import_obsidian3.setIcon)(addBtn, "plus");
-    addBtn.append(" \u6DFB\u52A0\u751F\u65E5");
+    const actionsGroup = titleRow.createDiv({ cls: "birthday-header-actions" });
+    const toggleGroup = actionsGroup.createDiv({ cls: "birthday-view-toggle" });
+    const listBtn = toggleGroup.createEl("button", {
+      cls: `birthday-toggle-btn ${this.viewMode === "list" ? "is-active" : ""}`,
+      attr: { "aria-label": "\u5217\u8868\u6A21\u5F0F" }
+    });
+    (0, import_obsidian7.setIcon)(listBtn, "list");
+    listBtn.addEventListener("click", () => {
+      if (this.viewMode !== "list") {
+        this.viewMode = "list";
+        this.plugin.settings.viewMode = "list";
+        this.plugin.saveSettings();
+        this.render();
+      }
+    });
+    const cardBtn = toggleGroup.createEl("button", {
+      cls: `birthday-toggle-btn ${this.viewMode === "card" ? "is-active" : ""}`,
+      attr: { "aria-label": "\u5361\u7247\u6A21\u5F0F" }
+    });
+    (0, import_obsidian7.setIcon)(cardBtn, "layout-grid");
+    cardBtn.addEventListener("click", () => {
+      if (this.viewMode !== "card") {
+        this.viewMode = "card";
+        this.plugin.settings.viewMode = "card";
+        this.plugin.saveSettings();
+        this.render();
+      }
+    });
+    const addBtn = actionsGroup.createEl("button", { cls: "birthday-add-btn" });
+    (0, import_obsidian7.setIcon)(addBtn, "plus");
+    addBtn.append(" \u6DFB\u52A0");
     addBtn.addEventListener("click", () => {
       new BirthdayEditModal(this.app, (entry) => {
         this.birthdays.push(entry);
         this.writeAndRefresh();
       }).open();
     });
+  }
+  renderCardView(container) {
+    if (this.birthdays.length === 0) {
+      const empty = container.createDiv({ cls: "birthday-empty-state" });
+      empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55" });
+      empty.createEl("p", { text: "\u70B9\u51FB\u4E0A\u65B9\u6309\u94AE\u6DFB\u52A0\u597D\u53CB\u7684\u751F\u65E5\u5427" });
+      return;
+    }
+    const sorted = sortByUpcomingBirthday(this.birthdays);
+    const cardStyle = this.plugin.settings.cardStyle;
+    const todayEntries = [];
+    const upcomingEntries = [];
+    for (const entry of sorted) {
+      const days = getDaysUntilNextBirthday(entry);
+      if (days === 0) {
+        todayEntries.push(entry);
+      } else {
+        upcomingEntries.push(entry);
+      }
+    }
+    const renderCard = cardStyle === "poker" ? renderCardPoker : renderCardMinimal;
+    const onUpdate = (updated) => {
+      this.birthdays = updated;
+      this.writeAndRefresh();
+    };
+    if (todayEntries.length > 0) {
+      const section = container.createDiv({ cls: "birthday-section" });
+      const title = section.createDiv({ cls: "birthday-section-title today" });
+      const dot = title.createEl("span", { cls: "birthday-today-dot" });
+      title.append(" \u4ECA\u5929\u751F\u65E5");
+      const grid = section.createDiv({ cls: "birthday-cards-grid" });
+      for (let i = 0; i < todayEntries.length; i++) {
+        renderCard({
+          app: this.app,
+          container: grid,
+          entry: todayEntries[i],
+          index: i,
+          expandedCardId: this.expandedCardId,
+          onUpdate,
+          birthdays: this.birthdays
+        });
+      }
+    }
+    if (upcomingEntries.length > 0) {
+      const section = container.createDiv({ cls: "birthday-section" });
+      section.createEl("div", {
+        text: todayEntries.length > 0 ? "\u5373\u5C06\u5230\u6765" : "\u6240\u6709\u751F\u65E5",
+        cls: "birthday-section-title"
+      });
+      const grid = section.createDiv({ cls: "birthday-cards-grid" });
+      for (let i = 0; i < upcomingEntries.length; i++) {
+        renderCard({
+          app: this.app,
+          container: grid,
+          entry: upcomingEntries[i],
+          index: todayEntries.length + i,
+          expandedCardId: this.expandedCardId,
+          onUpdate,
+          birthdays: this.birthdays
+        });
+      }
+    }
+  }
+  renderListView(container) {
     if (this.birthdays.length === 0) {
       const empty = container.createDiv({ cls: "birthday-empty-state" });
       empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55" });
@@ -945,29 +1808,26 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }
     }
     if (todayEntries.length > 0) {
-      const todaySection = container.createDiv({ cls: "birthday-section" });
-      const todayTitle = todaySection.createEl("h3", {
-        text: "\u4ECA\u5929\u751F\u65E5",
-        cls: "birthday-section-title today"
-      });
-      const dot = todayTitle.createEl("span", { cls: "birthday-today-dot" });
-      todayTitle.prepend(dot);
+      const section = container.createDiv({ cls: "birthday-section" });
+      const title = section.createEl("h3", { cls: "birthday-section-title today" });
+      const dot = title.createEl("span", { cls: "birthday-today-dot" });
+      title.append(" \u4ECA\u5929\u751F\u65E5");
       for (const entry of todayEntries) {
-        this.renderEntryCard(todaySection, entry, true);
+        this.renderListEntry(section, entry, true);
       }
     }
     if (upcomingEntries.length > 0) {
-      const upcomingSection = container.createDiv({ cls: "birthday-section" });
-      upcomingSection.createEl("h3", {
+      const section = container.createDiv({ cls: "birthday-section" });
+      section.createEl("h3", {
         text: todayEntries.length > 0 ? "\u5373\u5C06\u5230\u6765" : "\u6240\u6709\u751F\u65E5",
         cls: "birthday-section-title"
       });
       for (const entry of upcomingEntries) {
-        this.renderEntryCard(upcomingSection, entry, false);
+        this.renderListEntry(section, entry, false);
       }
     }
   }
-  renderEntryCard(container, entry, isToday) {
+  renderListEntry(container, entry, isToday) {
     const days = getDaysUntilNextBirthday(entry);
     const age = getAge(entry);
     const dateStr = formatBirthdayDate(entry);
@@ -976,31 +1836,24 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
     if (isToday)
       card.addClass("birthday-today");
     const topRow = card.createDiv({ cls: "birthday-entry-top" });
-    const nameEl = topRow.createEl("span", {
-      text: entry.name,
-      cls: "birthday-entry-name"
-    });
+    topRow.createEl("span", { text: entry.name, cls: "birthday-entry-name" });
     const rightGroup = topRow.createDiv({ cls: "birthday-entry-right" });
     if (days !== null) {
-      const label = getCountdownLabel(days);
       rightGroup.createEl("span", {
-        text: label,
+        text: getCountdownLabel(days),
         cls: `birthday-entry-days ${isToday ? "days-today" : ""}`
       });
     } else {
-      rightGroup.createEl("span", {
-        text: "\u65E5\u671F\u65E0\u6548",
-        cls: "birthday-entry-days error"
-      });
+      rightGroup.createEl("span", { text: "\u65E5\u671F\u65E0\u6548", cls: "birthday-entry-days error" });
     }
     const actions = rightGroup.createDiv({ cls: "birthday-card-actions" });
     const editBtn = actions.createEl("button", { cls: "birthday-action-btn edit" });
-    (0, import_obsidian3.setIcon)(editBtn, "pencil");
+    (0, import_obsidian7.setIcon)(editBtn, "pencil");
     editBtn.setAttribute("aria-label", "\u7F16\u8F91");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       new BirthdayEditModal(this.app, (updated) => {
-        const idx = this.birthdays.findIndex((e2) => e2.id === updated.id);
+        const idx = this.birthdays.findIndex((b) => b.id === updated.id);
         if (idx !== -1) {
           this.birthdays[idx] = updated;
           this.writeAndRefresh();
@@ -1008,18 +1861,18 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       }, entry).open();
     });
     const delBtn = actions.createEl("button", { cls: "birthday-action-btn delete" });
-    (0, import_obsidian3.setIcon)(delBtn, "trash-2");
+    (0, import_obsidian7.setIcon)(delBtn, "trash-2");
     delBtn.setAttribute("aria-label", "\u5220\u9664");
     delBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.birthdays = this.birthdays.filter((e2) => e2.id !== entry.id);
+      this.birthdays = this.birthdays.filter((b) => b.id !== entry.id);
       this.writeAndRefresh();
-      new import_obsidian3.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
+      new import_obsidian7.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
     });
     const pinBtn = actions.createEl("button", {
       cls: `birthday-action-btn pin ${entry.pinned ? "is-pinned" : ""}`
     });
-    (0, import_obsidian3.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
+    (0, import_obsidian7.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
     pinBtn.setAttribute("aria-label", entry.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
     pinBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1027,15 +1880,9 @@ var BirthdayDashboardView = class extends import_obsidian3.ItemView {
       this.writeAndRefresh();
     });
     const bottomRow = card.createDiv({ cls: "birthday-entry-bottom" });
-    bottomRow.createEl("span", {
-      text: `${dateStr}${ageDisplay}`,
-      cls: "birthday-entry-date"
-    });
+    bottomRow.createEl("span", { text: `${dateStr}${ageDisplay}`, cls: "birthday-entry-date" });
     if (entry.notes) {
-      card.createEl("div", {
-        text: entry.notes,
-        cls: "birthday-entry-notes"
-      });
+      card.createEl("div", { text: entry.notes, cls: "birthday-entry-notes" });
     }
   }
   async writeAndRefresh() {
@@ -1063,6 +1910,17 @@ var CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
   <circle cx="42" cy="35" r="3" fill="currentColor" opacity="0.5"/>
   <circle cx="58" cy="35" r="3" fill="currentColor" opacity="0.5"/>
   <circle cx="50" cy="28" r="3" fill="currentColor" opacity="0.4"/>
+</svg>`;
+var LIST_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="20" width="80" height="16" rx="4" fill="currentColor"/>
+  <rect x="10" y="42" width="80" height="16" rx="4" fill="currentColor"/>
+  <rect x="10" y="64" width="80" height="16" rx="4" fill="currentColor"/>
+</svg>`;
+var GRID_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="10" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="55" y="10" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="10" y="55" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="55" y="55" width="35" height="35" rx="6" fill="currentColor"/>
 </svg>`;
 function generateId2() {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
@@ -1093,7 +1951,12 @@ function parseBirthdayTable(content) {
       if (!name || isNaN(month) || isNaN(day))
         continue;
       const calendarTypeStr = cols[3] || "";
-      const calendarType = calendarTypeStr.includes("\u519C\u5386") ? "lunar" : "gregorian";
+      let calendarType = "gregorian";
+      if (calendarTypeStr.includes("\u95F0")) {
+        calendarType = "lunar-leap";
+      } else if (calendarTypeStr.includes("\u519C\u5386")) {
+        calendarType = "lunar";
+      }
       const birthYear = cols[4] ? parseInt(cols[4]) : void 0;
       const notes = cols[5] || "";
       entries.push({
@@ -1116,21 +1979,29 @@ function generateBirthdayTable(entries) {
   lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 | \u7F6E\u9876 |");
   lines.push("| --- | --- | --- | --- | --- | --- | --- |");
   for (const entry of entries) {
-    const typeLabel = entry.calendarType === "lunar" ? "\u519C\u5386" : "\u516C\u5386";
+    let typeLabel;
+    if (entry.calendarType === "lunar-leap")
+      typeLabel = "\u95F0\u519C\u5386";
+    else if (entry.calendarType === "lunar")
+      typeLabel = "\u519C\u5386";
+    else
+      typeLabel = "\u516C\u5386";
     const yearStr = entry.birthYear ? String(entry.birthYear) : "";
     const notes = entry.notes || "";
     lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? "yes" : ""} |`);
   }
   return lines.join("\n");
 }
-var BirthdayPlugin = class extends import_obsidian4.Plugin {
+var BirthdayPlugin = class extends import_obsidian8.Plugin {
   constructor() {
     super(...arguments);
     this.view = null;
   }
   async onload() {
     await this.loadSettings();
-    (0, import_obsidian4.addIcon)("cake", CAKE_ICON);
+    (0, import_obsidian8.addIcon)("cake", CAKE_ICON);
+    (0, import_obsidian8.addIcon)("birthday-list", LIST_ICON);
+    (0, import_obsidian8.addIcon)("birthday-grid", GRID_ICON);
     this.registerView(
       VIEW_TYPE_BIRTHDAY,
       (leaf) => {
@@ -1159,7 +2030,7 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
-        }, 60 * 60 * 1e3)
+        }, 60 * 1e3)
       );
     });
   }
@@ -1181,7 +2052,7 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
     const path = this.settings.birthdayFilePath;
     try {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof import_obsidian4.TFile)) {
+      if (!(file instanceof import_obsidian8.TFile)) {
         return [];
       }
       const content = await this.app.vault.read(file);
@@ -1197,11 +2068,11 @@ var BirthdayPlugin = class extends import_obsidian4.Plugin {
    */
   async writeBirthdaysToFile(entries) {
     const path = this.settings.birthdayFilePath;
-    const normalizedPath = (0, import_obsidian4.normalizePath)(path);
+    const normalizedPath = (0, import_obsidian8.normalizePath)(path);
     try {
       const newTable = generateBirthdayTable(entries);
       const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
-      if (!(existingFile instanceof import_obsidian4.TFile)) {
+      if (!(existingFile instanceof import_obsidian8.TFile)) {
         const content2 = `## \u751F\u65E5\u8BB0\u5F55
 
 ${newTable}
@@ -1227,7 +2098,7 @@ ${newTable}
       }
     } catch (e) {
       console.error("Failed to write birthdays to file:", e);
-      new import_obsidian4.Notice("\u5199\u5165\u751F\u65E5\u6587\u4EF6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u8DEF\u5F84\u548C\u6743\u9650\u3002");
+      new import_obsidian8.Notice("\u5199\u5165\u751F\u65E5\u6587\u4EF6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u8DEF\u5F84\u548C\u6743\u9650\u3002");
     }
   }
   /**
