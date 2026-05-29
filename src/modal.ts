@@ -1,10 +1,11 @@
 import { App, Modal, Setting, ButtonComponent, Notice } from 'obsidian';
 import type { BirthdayEntry } from './types';
-import { CALENDAR_TYPE_OPTIONS } from './types';
 import { generateId } from './utils';
+import { renderDatePicker, type DatePickerResult } from './components/DatePicker';
 
 /**
- * Modal for adding/editing a birthday entry
+ * Modal for adding/editing a birthday entry.
+ * Uses the DatePicker component for date selection instead of manual text inputs.
  */
 export class BirthdayEditModal extends Modal {
   private entry?: BirthdayEntry;
@@ -12,10 +13,8 @@ export class BirthdayEditModal extends Modal {
 
   private nameEl: HTMLInputElement;
   private birthYearEl: HTMLInputElement;
-  private monthEl: HTMLInputElement;
-  private dayEl: HTMLInputElement;
-  private calendarTypeEl: HTMLSelectElement;
   private notesEl: HTMLTextAreaElement;
+  private datePickerResult: DatePickerResult | null = null;
 
   constructor(
     app: App,
@@ -29,12 +28,23 @@ export class BirthdayEditModal extends Modal {
 
   onOpen(): void {
     const { contentEl } = this;
-
     const isEdit = !!this.entry;
 
     this.titleEl.setText(isEdit ? `编辑 ${this.entry!.name} 的生日` : '添加生日记录');
 
     const formEl = contentEl.createDiv({ cls: 'birthday-modal-form' });
+
+    // Date Picker (replaces month/day/calendarType inputs)
+    const pickerContainer = formEl.createDiv({ cls: 'birthday-modal-datepicker' });
+    renderDatePicker({
+      container: pickerContainer,
+      initialMonth: this.entry?.month,
+      initialDay: this.entry?.day,
+      initialCalendarType: this.entry?.calendarType,
+      onChange: (result) => {
+        this.datePickerResult = result;
+      },
+    });
 
     // Name
     new Setting(formEl)
@@ -57,44 +67,6 @@ export class BirthdayEditModal extends Modal {
         text.inputEl.min = '1900';
         text.inputEl.max = new Date().getFullYear().toString();
         if (this.entry?.birthYear) text.setValue(String(this.entry.birthYear));
-      });
-
-    // Month
-    new Setting(formEl)
-      .setName('月份')
-      .setDesc('1-12')
-      .addText((text) => {
-        this.monthEl = text.inputEl;
-        text.setPlaceholder('例如: 5');
-        text.inputEl.type = 'number';
-        text.inputEl.min = '1';
-        text.inputEl.max = '12';
-        if (this.entry) text.setValue(String(this.entry.month));
-      });
-
-    // Day
-    new Setting(formEl)
-      .setName('日期')
-      .setDesc('1-31')
-      .addText((text) => {
-        this.dayEl = text.inputEl;
-        text.setPlaceholder('例如: 20');
-        text.inputEl.type = 'number';
-        text.inputEl.min = '1';
-        text.inputEl.max = '31';
-        if (this.entry) text.setValue(String(this.entry.day));
-      });
-
-    // Calendar Type
-    new Setting(formEl)
-      .setName('历法类型')
-      .setDesc('公历或农历')
-      .addDropdown((dropdown) => {
-        this.calendarTypeEl = dropdown.selectEl;
-        for (const opt of CALENDAR_TYPE_OPTIONS) {
-          dropdown.addOption(opt.value, opt.label);
-        }
-        if (this.entry) dropdown.setValue(this.entry.calendarType);
       });
 
     // Notes
@@ -121,25 +93,16 @@ export class BirthdayEditModal extends Modal {
 
   private saveEntry(): void {
     const name = this.nameEl.value.trim();
-    const month = parseInt(this.monthEl.value);
-    const day = parseInt(this.dayEl.value);
     const birthYear = this.birthYearEl.value ? parseInt(this.birthYearEl.value) : undefined;
-    const calendarType = this.calendarTypeEl.value as BirthdayEntry['calendarType'];
     const notes = this.notesEl.value.trim();
 
-    // Validation
     if (!name) {
       new Notice('请输入名字');
       return;
     }
 
-    if (isNaN(month) || month < 1 || month > 12) {
-      new Notice('月份必须在 1-12 之间');
-      return;
-    }
-
-    if (isNaN(day) || day < 1 || day > 31) {
-      new Notice('日期必须在 1-31 之间');
+    if (!this.datePickerResult) {
+      new Notice('请选择生日日期');
       return;
     }
 
@@ -148,19 +111,13 @@ export class BirthdayEditModal extends Modal {
       return;
     }
 
-    // Validate lunar day range (1-30)
-    if (calendarType === 'lunar' && day > 30) {
-      new Notice('农历日期最大为 30');
-      return;
-    }
-
     const entry: BirthdayEntry = {
       id: this.entry?.id ?? generateId(),
       name,
       birthYear,
-      month,
-      day,
-      calendarType,
+      month: this.datePickerResult.month,
+      day: this.datePickerResult.day,
+      calendarType: this.datePickerResult.calendarType,
       notes,
       createdAt: this.entry?.createdAt ?? Date.now(),
     };
