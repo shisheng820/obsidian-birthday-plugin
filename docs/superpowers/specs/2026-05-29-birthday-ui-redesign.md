@@ -170,10 +170,12 @@ cardStyle: 'minimal' | 'poker';  // 默认 'minimal'
 - 底部：小字 "DAYS LEFT"
 - 今日生日：弧线全满红色 + 中心显示 "HAPPY BIRTHDAY"
 
-### 修复现有 bug
+### 修复现有视觉问题
 
-当前 `generateGaugeSVG` 的进度公式 `progress = 1 - days/365` 方向反了。
-新设计中进度含义统一为：越接近生日，填充越多。公式：`fillRatio = 1 - days/365`。
+当前 `generateGaugeSVG` 使用完整圆形，进度方向为越近越满（`1 - days/365`）。
+公式本身没错，但完整圆形在填充少时几乎看不到弧线。
+新设计改用 270° 半弧速度表，弧线更长，即使填充比例低也清晰可见。
+进度含义保持不变：越接近生日，填充越多。
 
 ---
 
