@@ -17,6 +17,21 @@ const CAKE_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"
   <circle cx="50" cy="28" r="3" fill="currentColor" opacity="0.4"/>
 </svg>`;
 
+// Custom SVG icon for list view mode
+const LIST_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="20" width="80" height="16" rx="4" fill="currentColor"/>
+  <rect x="10" y="42" width="80" height="16" rx="4" fill="currentColor"/>
+  <rect x="10" y="64" width="80" height="16" rx="4" fill="currentColor"/>
+</svg>`;
+
+// Custom SVG icon for card/grid view mode
+const GRID_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect x="10" y="10" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="55" y="10" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="10" y="55" width="35" height="35" rx="6" fill="currentColor"/>
+  <rect x="55" y="55" width="35" height="35" rx="6" fill="currentColor"/>
+</svg>`;
+
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
 }
@@ -59,7 +74,12 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
       if (!name || isNaN(month) || isNaN(day)) continue;
 
       const calendarTypeStr = cols[3] || '';
-      const calendarType: 'gregorian' | 'lunar' = calendarTypeStr.includes('农历') ? 'lunar' : 'gregorian';
+      let calendarType: 'gregorian' | 'lunar' | 'lunar-leap' = 'gregorian';
+      if (calendarTypeStr.includes('闰')) {
+        calendarType = 'lunar-leap';
+      } else if (calendarTypeStr.includes('农历')) {
+        calendarType = 'lunar';
+      }
       const birthYear = cols[4] ? parseInt(cols[4]) : undefined;
       const notes = cols[5] || '';
 
@@ -89,7 +109,10 @@ function generateBirthdayTable(entries: BirthdayEntry[]): string {
   lines.push('| --- | --- | --- | --- | --- | --- | --- |');
 
   for (const entry of entries) {
-    const typeLabel = entry.calendarType === 'lunar' ? '农历' : '公历';
+    let typeLabel: string;
+    if (entry.calendarType === 'lunar-leap') typeLabel = '闰农历';
+    else if (entry.calendarType === 'lunar') typeLabel = '农历';
+    else typeLabel = '公历';
     const yearStr = entry.birthYear ? String(entry.birthYear) : '';
     const notes = entry.notes || '';
     lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} |`);
@@ -107,6 +130,8 @@ export default class BirthdayPlugin extends Plugin {
 
     // Register custom icon
     addIcon('cake', CAKE_ICON);
+    addIcon('birthday-list', LIST_ICON);
+    addIcon('birthday-grid', GRID_ICON);
 
     // Register dashboard view (opens in main content area)
     this.registerView(
@@ -148,7 +173,7 @@ export default class BirthdayPlugin extends Plugin {
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
-        }, 60 * 60 * 1000)
+        }, 60 * 1000)
       );
     });
   }
