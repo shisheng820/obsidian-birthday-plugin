@@ -863,13 +863,19 @@ function generateId() {
 }
 function sortByUpcomingBirthday(entries) {
   return [...entries].sort((a, b) => {
-    var _a, _b;
+    var _a, _b, _c, _d;
     if (a.pinned && !b.pinned)
       return -1;
     if (!a.pinned && b.pinned)
       return 1;
-    const daysA = (_a = getDaysUntilNextBirthday(a)) != null ? _a : 9999;
-    const daysB = (_b = getDaysUntilNextBirthday(b)) != null ? _b : 9999;
+    if (a.pinned && b.pinned) {
+      const orderA = (_a = a.pinOrder) != null ? _a : 0;
+      const orderB = (_b = b.pinOrder) != null ? _b : 0;
+      if (orderA !== orderB)
+        return orderB - orderA;
+    }
+    const daysA = (_c = getDaysUntilNextBirthday(a)) != null ? _c : 9999;
+    const daysB = (_d = getDaysUntilNextBirthday(b)) != null ? _d : 9999;
     return daysA - daysB;
   });
 }
@@ -1469,8 +1475,38 @@ function renderCardMinimal(opts) {
     pinBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       entry.pinned = entry.pinned ? void 0 : true;
+      if (!entry.pinned)
+        entry.pinOrder = void 0;
       onUpdate([...birthdays]);
     });
+    if (entry.pinned) {
+      const upBtn = actionRow.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian5.setIcon)(upBtn, "arrow-up");
+      upBtn.append(" \u4E0A\u79FB");
+      upBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const maxOrder = Math.max(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = maxOrder + 1;
+        onUpdate([...birthdays]);
+      });
+      const downBtn = actionRow.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian5.setIcon)(downBtn, "arrow-down");
+      downBtn.append(" \u4E0B\u79FB");
+      downBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const minOrder = Math.min(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = minOrder - 1;
+        onUpdate([...birthdays]);
+      });
+    }
     const delBtn = actionRow.createEl("button", { cls: "birthday-action-btn delete" });
     (0, import_obsidian5.setIcon)(delBtn, "trash-2");
     delBtn.append(" \u5220\u9664");
@@ -1622,8 +1658,38 @@ function renderCardPoker(opts) {
     pinBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       entry.pinned = entry.pinned ? void 0 : true;
+      if (!entry.pinned)
+        entry.pinOrder = void 0;
       onUpdate([...birthdays]);
     });
+    if (entry.pinned) {
+      const upBtn = actionRow.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian6.setIcon)(upBtn, "arrow-up");
+      upBtn.append(" \u4E0A\u79FB");
+      upBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const maxOrder = Math.max(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = maxOrder + 1;
+        onUpdate([...birthdays]);
+      });
+      const downBtn = actionRow.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian6.setIcon)(downBtn, "arrow-down");
+      downBtn.append(" \u4E0B\u79FB");
+      downBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const minOrder = Math.min(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = minOrder - 1;
+        onUpdate([...birthdays]);
+      });
+    }
     const delBtn = actionRow.createEl("button", { cls: "birthday-action-btn delete" });
     (0, import_obsidian6.setIcon)(delBtn, "trash-2");
     delBtn.append(" \u5220\u9664");
@@ -1877,8 +1943,38 @@ var BirthdayDashboardView = class extends import_obsidian7.ItemView {
     pinBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       entry.pinned = entry.pinned ? void 0 : true;
+      if (!entry.pinned)
+        entry.pinOrder = void 0;
       this.writeAndRefresh();
     });
+    if (entry.pinned) {
+      const upBtn = actions.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian7.setIcon)(upBtn, "arrow-up");
+      upBtn.setAttribute("aria-label", "\u4E0A\u79FB");
+      upBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = this.birthdays.filter((b) => b.pinned);
+        const maxOrder = Math.max(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = maxOrder + 1;
+        this.writeAndRefresh();
+      });
+      const downBtn = actions.createEl("button", { cls: "birthday-action-btn" });
+      (0, import_obsidian7.setIcon)(downBtn, "arrow-down");
+      downBtn.setAttribute("aria-label", "\u4E0B\u79FB");
+      downBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pinned = this.birthdays.filter((b) => b.pinned);
+        const minOrder = Math.min(0, ...pinned.map((b) => {
+          var _a;
+          return (_a = b.pinOrder) != null ? _a : 0;
+        }));
+        entry.pinOrder = minOrder - 1;
+        this.writeAndRefresh();
+      });
+    }
     const bottomRow = card.createDiv({ cls: "birthday-entry-bottom" });
     bottomRow.createEl("span", { text: `${dateStr}${ageDisplay}`, cls: "birthday-entry-date" });
     if (entry.notes) {
@@ -1968,16 +2064,18 @@ function parseBirthdayTable(content) {
         calendarType,
         notes,
         createdAt: Date.now(),
-        pinned: ((_a = cols[6]) == null ? void 0 : _a.trim().toLowerCase()) === "yes" ? true : void 0
+        pinned: ((_a = cols[6]) == null ? void 0 : _a.trim().toLowerCase()) === "yes" ? true : void 0,
+        pinOrder: cols[7] ? parseInt(cols[7]) || void 0 : void 0
       });
     }
   }
   return entries;
 }
 function generateBirthdayTable(entries) {
+  var _a;
   const lines = [];
-  lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 | \u7F6E\u9876 |");
-  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+  lines.push("| \u540D\u5B57 | \u6708\u4EFD | \u65E5\u671F | \u5386\u6CD5 | \u51FA\u751F\u5E74 | \u5907\u6CE8 | \u7F6E\u9876 | \u6392\u5E8F |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const entry of entries) {
     let typeLabel;
     if (entry.calendarType === "lunar-leap")
@@ -1988,7 +2086,7 @@ function generateBirthdayTable(entries) {
       typeLabel = "\u516C\u5386";
     const yearStr = entry.birthYear ? String(entry.birthYear) : "";
     const notes = entry.notes || "";
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? "yes" : ""} |`);
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? "yes" : ""} | ${(_a = entry.pinOrder) != null ? _a : ""} |`);
   }
   return lines.join("\n");
 }

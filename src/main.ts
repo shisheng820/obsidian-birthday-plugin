@@ -93,6 +93,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         notes,
         createdAt: Date.now(),
         pinned: cols[6]?.trim().toLowerCase() === 'yes' ? true : undefined,
+        pinOrder: cols[7] ? parseInt(cols[7]) || undefined : undefined,
       });
     }
   }
@@ -105,8 +106,8 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
  */
 function generateBirthdayTable(entries: BirthdayEntry[]): string {
   const lines: string[] = [];
-  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 |');
-  lines.push('| --- | --- | --- | --- | --- | --- | --- |');
+  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 | 排序 |');
+  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
 
   for (const entry of entries) {
     let typeLabel: string;
@@ -115,7 +116,7 @@ function generateBirthdayTable(entries: BirthdayEntry[]): string {
     else typeLabel = '公历';
     const yearStr = entry.birthYear ? String(entry.birthYear) : '';
     const notes = entry.notes || '';
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} |`);
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} | ${entry.pinOrder ?? ''} |`);
   }
 
   return lines.join('\n');

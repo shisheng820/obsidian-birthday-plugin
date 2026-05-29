@@ -8,6 +8,7 @@ export interface BirthdayEntry {
   notes: string;
   createdAt: number;
   pinned?: boolean;
+  pinOrder?: number;
 }
 
 export interface BirthdayPluginSettings {

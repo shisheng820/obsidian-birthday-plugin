@@ -111,8 +111,34 @@ export function renderCardPoker(opts: CardPokerOptions): void {
     pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       entry.pinned = entry.pinned ? undefined : true;
+      if (!entry.pinned) entry.pinOrder = undefined;
       onUpdate([...birthdays]);
     });
+
+    // Pin order buttons (only when pinned)
+    if (entry.pinned) {
+      const upBtn = actionRow.createEl('button', { cls: 'birthday-action-btn' });
+      setIcon(upBtn, 'arrow-up');
+      upBtn.append(' 上移');
+      upBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const maxOrder = Math.max(0, ...pinned.map((b) => b.pinOrder ?? 0));
+        entry.pinOrder = maxOrder + 1;
+        onUpdate([...birthdays]);
+      });
+
+      const downBtn = actionRow.createEl('button', { cls: 'birthday-action-btn' });
+      setIcon(downBtn, 'arrow-down');
+      downBtn.append(' 下移');
+      downBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pinned = birthdays.filter((b) => b.pinned);
+        const minOrder = Math.min(0, ...pinned.map((b) => b.pinOrder ?? 0));
+        entry.pinOrder = minOrder - 1;
+        onUpdate([...birthdays]);
+      });
+    }
 
     const delBtn = actionRow.createEl('button', { cls: 'birthday-action-btn delete' });
     setIcon(delBtn, 'trash-2');

@@ -298,8 +298,34 @@ export class BirthdayDashboardView extends ItemView {
     pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       entry.pinned = entry.pinned ? undefined : true;
+      if (!entry.pinned) entry.pinOrder = undefined;
       this.writeAndRefresh();
     });
+
+    // Pin order buttons (only when pinned)
+    if (entry.pinned) {
+      const upBtn = actions.createEl('button', { cls: 'birthday-action-btn' });
+      setIcon(upBtn, 'arrow-up');
+      upBtn.setAttribute('aria-label', '上移');
+      upBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pinned = this.birthdays.filter((b) => b.pinned);
+        const maxOrder = Math.max(0, ...pinned.map((b) => b.pinOrder ?? 0));
+        entry.pinOrder = maxOrder + 1;
+        this.writeAndRefresh();
+      });
+
+      const downBtn = actions.createEl('button', { cls: 'birthday-action-btn' });
+      setIcon(downBtn, 'arrow-down');
+      downBtn.setAttribute('aria-label', '下移');
+      downBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pinned = this.birthdays.filter((b) => b.pinned);
+        const minOrder = Math.min(0, ...pinned.map((b) => b.pinOrder ?? 0));
+        entry.pinOrder = minOrder - 1;
+        this.writeAndRefresh();
+      });
+    }
 
     const bottomRow = card.createDiv({ cls: 'birthday-entry-bottom' });
     bottomRow.createEl('span', { text: `${dateStr}${ageDisplay}`, cls: 'birthday-entry-date' });

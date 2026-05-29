@@ -130,6 +130,12 @@ export function sortByUpcomingBirthday(entries: BirthdayEntry[]): BirthdayEntry[
     // Pinned entries first
     if (a.pinned && !b.pinned) return -1;
     if (!a.pinned && b.pinned) return 1;
+    // Among pinned, sort by pinOrder descending (higher = first)
+    if (a.pinned && b.pinned) {
+      const orderA = a.pinOrder ?? 0;
+      const orderB = b.pinOrder ?? 0;
+      if (orderA !== orderB) return orderB - orderA;
+    }
     // Then by upcoming birthday
     const daysA = getDaysUntilNextBirthday(a) ?? 9999;
     const daysB = getDaysUntilNextBirthday(b) ?? 9999;
