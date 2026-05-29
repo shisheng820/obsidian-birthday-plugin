@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting, normalizePath } from 'obsidian';
 import type BirthdayPlugin from './main';
+import { CARD_STYLE_OPTIONS } from './types';
 
 export class BirthdaySettingTab extends PluginSettingTab {
   private plugin: BirthdayPlugin;
@@ -14,11 +15,8 @@ export class BirthdaySettingTab extends PluginSettingTab {
     containerEl.empty();
 
     containerEl.createEl('h2', { text: '生日追踪设置' });
-    containerEl.createEl('p', {
-      text: '配置生日数据的存储文件路径。数据保存在 Markdown 文件开头的 YAML frontmatter 中。',
-      cls: 'birthday-settings-desc',
-    });
 
+    // File path setting
     new Setting(containerEl)
       .setName('生日记录文件')
       .setDesc('相对于库根目录的路径，默认为 "生日.md"')
@@ -31,6 +29,21 @@ export class BirthdaySettingTab extends PluginSettingTab {
             this.plugin.settings.birthdayFilePath = normalizePath(path);
             await this.plugin.saveSettings();
           });
+      });
+
+    // Card style setting
+    new Setting(containerEl)
+      .setName('卡片样式')
+      .setDesc('极简风格：数码管数字 + 进度条。扑克牌风格：半弧速度表 + 花色装饰。')
+      .addDropdown((dropdown) => {
+        for (const opt of CARD_STYLE_OPTIONS) {
+          dropdown.addOption(opt.value, opt.label);
+        }
+        dropdown.setValue(this.plugin.settings.cardStyle);
+        dropdown.onChange(async (value) => {
+          this.plugin.settings.cardStyle = value as 'minimal' | 'poker';
+          await this.plugin.saveSettings();
+        });
       });
 
     containerEl.createEl('hr');
