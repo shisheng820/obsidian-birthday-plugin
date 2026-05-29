@@ -146,3 +146,61 @@ export function getCountdownLabel(days: number): string {
   if (days <= 7) return `仅剩 ${days} 天`;
   return `还有 ${days} 天`;
 }
+
+/**
+ * Lunar month names: 正月, 二月, ..., 腊月
+ */
+export const LUNAR_MONTH_NAMES = [
+  '正月', '二月', '三月', '四月', '五月', '六月',
+  '七月', '八月', '九月', '十月', '冬月', '腊月',
+];
+
+/**
+ * Lunar day names: 初一, 初二, ..., 三十
+ */
+export const LUNAR_DAY_NAMES = [
+  '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
+  '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
+  '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
+];
+
+/**
+ * Get the Chinese name for a lunar month (1-12).
+ */
+export function getLunarMonthName(month: number, isLeap?: boolean): string {
+  const name = LUNAR_MONTH_NAMES[month - 1] || `${month}月`;
+  return isLeap ? `闰${name}` : name;
+}
+
+/**
+ * Get the Chinese name for a lunar day (1-30).
+ */
+export function getLunarDayName(day: number): string {
+  return LUNAR_DAY_NAMES[day - 1] || `${day}`;
+}
+
+/**
+ * Weekday names in Chinese.
+ */
+export const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+/**
+ * Get Chinese weekday name from a Date.
+ */
+export function getWeekdayName(date: Date): string {
+  return `星期${WEEKDAY_NAMES[date.getDay()]}`;
+}
+
+/**
+ * Days in a Gregorian month (1-indexed month).
+ */
+export function getDaysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/**
+ * Get the day-of-year progress (0-1). Used for progress bar fill.
+ */
+export function getYearProgress(days: number): number {
+  return Math.max(0, Math.min(1, 1 - days / 365));
+}
