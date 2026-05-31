@@ -26,7 +26,7 @@ __export(main_exports, {
   default: () => BirthdayPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 
 // src/types.ts
 var DEFAULT_SETTINGS = {
@@ -1054,7 +1054,7 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
 };
 
 // src/views.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian9 = require("obsidian");
 
 // src/components/StatsBar.ts
 function renderStatsBar(container, birthdays) {
@@ -1955,13 +1955,165 @@ function renderFilterBar(options) {
   };
 }
 
+// src/components/MonthCalendar.ts
+var import_obsidian8 = require("obsidian");
+function renderMonthCalendar(options) {
+  const { container, entries, year, month, onNavigate, onEntryClick } = options;
+  const wrapper = container.createDiv({ cls: "birthday-month-calendar" });
+  const header = wrapper.createDiv({ cls: "birthday-month-header" });
+  const prevBtn = header.createEl("button", { cls: "birthday-month-nav-btn" });
+  (0, import_obsidian8.setIcon)(prevBtn, "chevron-left");
+  prevBtn.addEventListener("click", () => {
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    onNavigate(prevYear, prevMonth);
+  });
+  const title = header.createEl("span", {
+    cls: "birthday-month-title",
+    text: `${year}\u5E74${month}\u6708`
+  });
+  const nextBtn = header.createEl("button", { cls: "birthday-month-nav-btn" });
+  (0, import_obsidian8.setIcon)(nextBtn, "chevron-right");
+  nextBtn.addEventListener("click", () => {
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    onNavigate(nextYear, nextMonth);
+  });
+  const dowRow = wrapper.createDiv({ cls: "birthday-month-dow-row" });
+  const dowLabels = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
+  for (const d of dowLabels) {
+    dowRow.createEl("span", { cls: "birthday-month-dow", text: d });
+  }
+  const birthdayMap = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    let targetM, targetD;
+    if (entry.calendarType === "gregorian") {
+      targetM = entry.month;
+      targetD = entry.day;
+    } else {
+      try {
+        const result = toGregorian({ year, month: entry.month, day: entry.day });
+        targetM = result.date.getUTCMonth() + 1;
+        targetD = result.date.getUTCDate();
+      } catch (e) {
+        continue;
+      }
+    }
+    if (targetM === month) {
+      const list = birthdayMap.get(targetD) || [];
+      list.push(entry);
+      birthdayMap.set(targetD, list);
+    }
+  }
+  const firstDay = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = getDaysInMonth(year, month);
+  const today = /* @__PURE__ */ new Date();
+  const todayYear = today.getFullYear();
+  const todayMonth = today.getMonth() + 1;
+  const todayDay = today.getDate();
+  const grid = wrapper.createDiv({ cls: "birthday-month-grid" });
+  for (let i = 0; i < firstDay; i++) {
+    grid.createDiv({ cls: "birthday-month-cell empty" });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cell = grid.createDiv({ cls: "birthday-month-cell" });
+    const isToday = year === todayYear && month === todayMonth && d === todayDay;
+    if (isToday) {
+      cell.addClass("is-today");
+    }
+    cell.createEl("span", { cls: "birthday-month-day-num", text: String(d) });
+    const dayEntries = birthdayMap.get(d);
+    if (dayEntries && dayEntries.length > 0) {
+      const maxShow = 3;
+      for (let i = 0; i < Math.min(dayEntries.length, maxShow); i++) {
+        const entry = dayEntries[i];
+        const nameEl = cell.createEl("span", { cls: "birthday-month-name" });
+        if (entry.calendarType !== "gregorian") {
+          nameEl.createEl("span", { cls: "birthday-month-lunar-icon", text: "\u{1F319}" });
+        }
+        nameEl.append(entry.name);
+        nameEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onEntryClick(entry);
+        });
+      }
+      if (dayEntries.length > maxShow) {
+        cell.createEl("span", {
+          cls: "birthday-month-more",
+          text: `+${dayEntries.length - maxShow}`
+        });
+      }
+    }
+  }
+}
+
+// src/components/YearHeatmap.ts
+function renderYearHeatmap(options) {
+  const { container, entries, year, onMonthClick } = options;
+  const wrapper = container.createDiv({ cls: "birthday-year-heatmap" });
+  wrapper.createEl("h3", { cls: "birthday-year-title", text: `${year}\u5E74` });
+  const grid = wrapper.createDiv({ cls: "birthday-year-grid" });
+  const monthCounts = [];
+  for (let m = 1; m <= 12; m++) {
+    monthCounts[m] = /* @__PURE__ */ new Map();
+  }
+  for (const entry of entries) {
+    let targetM, targetD;
+    if (entry.calendarType === "gregorian") {
+      targetM = entry.month;
+      targetD = entry.day;
+    } else {
+      try {
+        const result = toGregorian({ year, month: entry.month, day: entry.day });
+        targetM = result.date.getUTCMonth() + 1;
+        targetD = result.date.getUTCDate();
+      } catch (e) {
+        continue;
+      }
+    }
+    const current = monthCounts[targetM].get(targetD) || 0;
+    monthCounts[targetM].set(targetD, current + 1);
+  }
+  for (let m = 1; m <= 12; m++) {
+    const card = grid.createDiv({ cls: "birthday-year-month-card" });
+    card.addEventListener("click", () => onMonthClick(m));
+    card.createEl("span", { cls: "birthday-year-month-label", text: `${m}\u6708` });
+    const miniGrid = card.createDiv({ cls: "birthday-year-mini-grid" });
+    const daysInMonth = getDaysInMonth(year, m);
+    const firstDay = new Date(year, m - 1, 1).getDay();
+    for (let i = 0; i < firstDay; i++) {
+      miniGrid.createDiv({ cls: "birthday-year-mini-cell empty" });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const cell = miniGrid.createDiv({ cls: "birthday-year-mini-cell" });
+      const count = monthCounts[m].get(d) || 0;
+      if (count > 0) {
+        cell.addClass("has-birthday");
+        if (count >= 4)
+          cell.addClass("density-4");
+        else if (count >= 2)
+          cell.addClass("density-2");
+        else
+          cell.addClass("density-1");
+      }
+    }
+    const totalInMonth = Array.from(monthCounts[m].values()).reduce((sum, c) => sum + c, 0);
+    card.createEl("span", {
+      cls: "birthday-year-month-count",
+      text: totalInMonth > 0 ? `${totalInMonth}\u4EBA\u751F\u65E5` : ""
+    });
+  }
+}
+
 // src/views.ts
-var BirthdayDashboardView = class extends import_obsidian8.ItemView {
+var BirthdayDashboardView = class extends import_obsidian9.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.birthdays = [];
     this.isWriting = false;
     this.viewMode = "card";
+    this.calendarYear = (/* @__PURE__ */ new Date()).getFullYear();
+    this.calendarMonth = (/* @__PURE__ */ new Date()).getMonth() + 1;
     this.expandedCardId = null;
     this.filterState = {
       searchQuery: "",
@@ -2057,20 +2209,65 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
       this.renderYearView(container, filtered);
     }
   }
-  renderMonthView(_container, _entries) {
-    const empty = _container.createDiv({ cls: "birthday-empty-state" });
-    empty.createEl("p", { text: "\u6708\u5386\u89C6\u56FE\u5F00\u53D1\u4E2D..." });
+  renderMonthView(container, entries) {
+    if (entries.length === 0) {
+      const empty = container.createDiv({ cls: "birthday-empty-state" });
+      empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55" });
+      return;
+    }
+    const mountPoint = container.createDiv({ cls: "birthday-calendar-mount" });
+    const doRender = () => {
+      mountPoint.empty();
+      renderMonthCalendar({
+        container: mountPoint,
+        entries,
+        year: this.calendarYear,
+        month: this.calendarMonth,
+        onNavigate: (year, month) => {
+          this.calendarYear = year;
+          this.calendarMonth = month;
+          doRender();
+        },
+        onEntryClick: (entry) => {
+          const groups = this.birthdays.map((b) => b.group).filter(Boolean);
+          new BirthdayEditModal(this.app, (updated) => {
+            const idx = this.birthdays.findIndex((b) => b.id === updated.id);
+            if (idx !== -1) {
+              this.birthdays[idx] = updated;
+              this.writeAndRefresh();
+            }
+          }, entry, groups).open();
+        }
+      });
+    };
+    doRender();
   }
-  renderYearView(_container, _entries) {
-    const empty = _container.createDiv({ cls: "birthday-empty-state" });
-    empty.createEl("p", { text: "\u5E74\u5386\u89C6\u56FE\u5F00\u53D1\u4E2D..." });
+  renderYearView(container, entries) {
+    if (entries.length === 0) {
+      const empty = container.createDiv({ cls: "birthday-empty-state" });
+      empty.createEl("p", { text: "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u751F\u65E5\u8BB0\u5F55" });
+      return;
+    }
+    const mountPoint = container.createDiv({ cls: "birthday-calendar-mount" });
+    renderYearHeatmap({
+      container: mountPoint,
+      entries,
+      year: this.calendarYear,
+      onMonthClick: (month) => {
+        this.calendarMonth = month;
+        this.viewMode = "month";
+        this.plugin.settings.viewMode = "month";
+        this.plugin.saveSettings();
+        this.render();
+      }
+    });
   }
   renderHeader(container) {
     const header = container.createDiv({ cls: "birthday-dashboard-header" });
     const titleRow = header.createDiv({ cls: "birthday-dashboard-title-row" });
     const titleEl = titleRow.createEl("h2");
     const iconSpan = titleEl.createEl("span", { cls: "birthday-title-icon" });
-    (0, import_obsidian8.setIcon)(iconSpan, "cake");
+    (0, import_obsidian9.setIcon)(iconSpan, "cake");
     titleEl.append(" \u751F\u65E5\u5012\u8BA1\u65F6");
     const actionsGroup = titleRow.createDiv({ cls: "birthday-header-actions" });
     const toggleGroup = actionsGroup.createDiv({ cls: "birthday-view-toggle" });
@@ -2085,7 +2282,7 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
         cls: `birthday-toggle-btn ${this.viewMode === mode ? "is-active" : ""}`,
         attr: { "aria-label": label }
       });
-      (0, import_obsidian8.setIcon)(btn, icon);
+      (0, import_obsidian9.setIcon)(btn, icon);
       btn.addEventListener("click", () => {
         if (this.viewMode !== mode) {
           this.viewMode = mode;
@@ -2096,7 +2293,7 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
       });
     }
     const addBtn = actionsGroup.createEl("button", { cls: "birthday-add-btn" });
-    (0, import_obsidian8.setIcon)(addBtn, "plus");
+    (0, import_obsidian9.setIcon)(addBtn, "plus");
     addBtn.append(" \u6DFB\u52A0");
     addBtn.addEventListener("click", () => {
       const groups = this.birthdays.map((b) => b.group).filter(Boolean);
@@ -2247,7 +2444,7 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
     }
     const actions = rightGroup.createDiv({ cls: "birthday-card-actions" });
     const editBtn = actions.createEl("button", { cls: "birthday-action-btn edit" });
-    (0, import_obsidian8.setIcon)(editBtn, "pencil");
+    (0, import_obsidian9.setIcon)(editBtn, "pencil");
     editBtn.setAttribute("aria-label", "\u7F16\u8F91");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2261,18 +2458,18 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
       }, entry, groups).open();
     });
     const delBtn = actions.createEl("button", { cls: "birthday-action-btn delete" });
-    (0, import_obsidian8.setIcon)(delBtn, "trash-2");
+    (0, import_obsidian9.setIcon)(delBtn, "trash-2");
     delBtn.setAttribute("aria-label", "\u5220\u9664");
     delBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.birthdays = this.birthdays.filter((b) => b.id !== entry.id);
       this.writeAndRefresh();
-      new import_obsidian8.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
+      new import_obsidian9.Notice(`\u5DF2\u5220\u9664 ${entry.name} \u7684\u751F\u65E5\u8BB0\u5F55`);
     });
     const pinBtn = actions.createEl("button", {
       cls: `birthday-action-btn pin ${entry.pinned ? "is-pinned" : ""}`
     });
-    (0, import_obsidian8.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
+    (0, import_obsidian9.setIcon)(pinBtn, entry.pinned ? "pin" : "pin-off");
     pinBtn.setAttribute("aria-label", entry.pinned ? "\u53D6\u6D88\u7F6E\u9876" : "\u7F6E\u9876");
     pinBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2283,7 +2480,7 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
     });
     if (entry.pinned) {
       const upBtn = actions.createEl("button", { cls: "birthday-action-btn" });
-      (0, import_obsidian8.setIcon)(upBtn, "arrow-up");
+      (0, import_obsidian9.setIcon)(upBtn, "arrow-up");
       upBtn.setAttribute("aria-label", "\u4E0A\u79FB");
       upBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2296,7 +2493,7 @@ var BirthdayDashboardView = class extends import_obsidian8.ItemView {
         this.writeAndRefresh();
       });
       const downBtn = actions.createEl("button", { cls: "birthday-action-btn" });
-      (0, import_obsidian8.setIcon)(downBtn, "arrow-down");
+      (0, import_obsidian9.setIcon)(downBtn, "arrow-down");
       downBtn.setAttribute("aria-label", "\u4E0B\u79FB");
       downBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2482,7 +2679,7 @@ function generateBirthdayTable(entries) {
   }
   return lines.join("\n");
 }
-var BirthdayPlugin = class extends import_obsidian9.Plugin {
+var BirthdayPlugin = class extends import_obsidian10.Plugin {
   constructor() {
     super(...arguments);
     this.view = null;
@@ -2495,9 +2692,9 @@ var BirthdayPlugin = class extends import_obsidian9.Plugin {
     if (savedData == null ? void 0 : savedData.notificationState) {
       this.notificationState = Object.assign({}, DEFAULT_NOTIFICATION_STATE, savedData.notificationState);
     }
-    (0, import_obsidian9.addIcon)("cake", CAKE_ICON);
-    (0, import_obsidian9.addIcon)("birthday-list", LIST_ICON);
-    (0, import_obsidian9.addIcon)("birthday-grid", GRID_ICON);
+    (0, import_obsidian10.addIcon)("cake", CAKE_ICON);
+    (0, import_obsidian10.addIcon)("birthday-list", LIST_ICON);
+    (0, import_obsidian10.addIcon)("birthday-grid", GRID_ICON);
     this.registerView(
       VIEW_TYPE_BIRTHDAY,
       (leaf) => {
@@ -2557,7 +2754,7 @@ var BirthdayPlugin = class extends import_obsidian9.Plugin {
     const path = this.settings.birthdayFilePath;
     try {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof import_obsidian9.TFile)) {
+      if (!(file instanceof import_obsidian10.TFile)) {
         return [];
       }
       const content = await this.app.vault.read(file);
@@ -2584,11 +2781,11 @@ var BirthdayPlugin = class extends import_obsidian9.Plugin {
       return true;
     });
     const path = this.settings.birthdayFilePath;
-    const normalizedPath = (0, import_obsidian9.normalizePath)(path);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(path);
     try {
       const newTable = generateBirthdayTable(cleanEntries);
       const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
-      if (!(existingFile instanceof import_obsidian9.TFile)) {
+      if (!(existingFile instanceof import_obsidian10.TFile)) {
         const content2 = `## \u751F\u65E5\u8BB0\u5F55
 
 ${newTable}
@@ -2614,7 +2811,7 @@ ${newTable}
       }
     } catch (e) {
       console.error("Failed to write birthdays to file:", e);
-      new import_obsidian9.Notice("\u5199\u5165\u751F\u65E5\u6587\u4EF6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u8DEF\u5F84\u548C\u6743\u9650\u3002");
+      new import_obsidian10.Notice("\u5199\u5165\u751F\u65E5\u6587\u4EF6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u8DEF\u5F84\u548C\u6743\u9650\u3002");
     }
   }
   async saveNotificationState() {
@@ -2651,7 +2848,7 @@ ${newTable}
         const names = todayEntries.map((e) => e.name).join("\u3001");
         noticeMsg = `\u{1F382} \u4ECA\u5929\u6709${todayEntries.length}\u4F4D\u670B\u53CB\u8FC7\u751F\u65E5\uFF1A${names}`;
       }
-      new import_obsidian9.Notice(noticeMsg, 8e3);
+      new import_obsidian10.Notice(noticeMsg, 8e3);
       if (this.settings.enableOSNotification && typeof Notification !== "undefined") {
         try {
           if (Notification.permission === "default") {
@@ -2673,7 +2870,7 @@ ${newTable}
       const lastDays = this.notificationState.lastAdvanceNotified[entry.id];
       if (lastDays === days)
         continue;
-      new import_obsidian9.Notice(`\u23F0 \u8FD8\u6709${days}\u5929\u5C31\u662F${entry.name}\u7684\u751F\u65E5\u4E86\uFF01`, 5e3);
+      new import_obsidian10.Notice(`\u23F0 \u8FD8\u6709${days}\u5929\u5C31\u662F${entry.name}\u7684\u751F\u65E5\u4E86\uFF01`, 5e3);
       this.notificationState.lastAdvanceNotified[entry.id] = days;
     }
     if (advanceEntries.length > 0) {
