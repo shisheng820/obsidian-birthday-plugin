@@ -245,6 +245,14 @@ export class BirthdayDashboardView extends ItemView {
           onUpdate,
           birthdays: this.birthdays,
         });
+
+        if (this.plugin.settings.celebrationEffects) {
+          // Get the last child of the grid which is the card we just rendered
+          const lastCard = grid.lastElementChild;
+          if (lastCard instanceof HTMLElement) {
+            this.addConfetti(lastCard);
+          }
+        }
       }
     }
 
@@ -301,6 +309,13 @@ export class BirthdayDashboardView extends ItemView {
 
       for (const entry of todayEntries) {
         this.renderListEntry(section, entry, true);
+
+        if (this.plugin.settings.celebrationEffects) {
+          const lastCard = section.lastElementChild;
+          if (lastCard instanceof HTMLElement) {
+            this.addConfetti(lastCard);
+          }
+        }
       }
     }
 
@@ -423,5 +438,28 @@ export class BirthdayDashboardView extends ItemView {
     if (this.isWriting) return;
     await this.refreshData();
     this.render();
+  }
+
+  private addConfetti(cardEl: HTMLElement): void {
+    if (!cardEl) return;
+    cardEl.addClass('birthday-card-today');
+
+    const confetti = cardEl.createDiv({ cls: 'birthday-confetti' });
+    const colors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff922b', '#cc5de8'];
+
+    for (let i = 0; i < 20; i++) {
+      const piece = confetti.createDiv({ cls: 'birthday-confetti-piece' });
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDuration = `${2 + Math.random() * 3}s`;
+      piece.style.animationDelay = `${Math.random() * 2}s`;
+      piece.style.width = `${4 + Math.random() * 6}px`;
+      piece.style.height = piece.style.width;
+    }
+
+    // Click to dismiss
+    cardEl.addEventListener('click', () => {
+      confetti.remove();
+    }, { once: true });
   }
 }
