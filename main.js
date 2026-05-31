@@ -1013,7 +1013,6 @@ var BirthdaySettingTab = class extends import_obsidian.PluginSettingTab {
     const advanceDaysSetting = new import_obsidian.Setting(containerEl).setName("\u63D0\u524D\u63D0\u9192\u5929\u6570").setDesc("\u5728\u751F\u65E5\u524D N \u5929\u53D1\u9001\u63D0\u9192\uFF0C\u53EF\u591A\u9009\u3002\u7559\u7A7A\u5219\u4E0D\u63D0\u9192\u3002");
     const advanceDaysContainer = advanceDaysSetting.settingEl.createDiv({ cls: "birthday-setting-checkboxes" });
     const advanceOptions = [
-      { value: 0, label: "\u5F53\u5929" },
       { value: 1, label: "1\u5929\u524D" },
       { value: 3, label: "3\u5929\u524D" },
       { value: 7, label: "7\u5929\u524D" }
@@ -2618,16 +2617,17 @@ function parseBirthdayTable(content) {
         console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid month ${month}`);
         continue;
       }
-      if (day < 1 || day > 31) {
-        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid day ${day}`);
-        continue;
-      }
       const calendarTypeStr = cols[3] || "";
       let calendarType = "gregorian";
       if (calendarTypeStr.includes("\u95F0")) {
         calendarType = "lunar-leap";
       } else if (calendarTypeStr.includes("\u519C\u5386")) {
         calendarType = "lunar";
+      }
+      const maxDay = calendarType === "gregorian" ? 31 : 30;
+      if (day < 1 || day > maxDay) {
+        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid day ${day} for ${calendarType}`);
+        continue;
       }
       const birthYearRaw = cols[4] ? parseInt(cols[4]) : void 0;
       const birthYear = birthYearRaw !== void 0 && !isNaN(birthYearRaw) && birthYearRaw >= 1900 ? birthYearRaw : void 0;
