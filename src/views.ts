@@ -6,6 +6,8 @@ import { sortByUpcomingBirthday, getDaysUntilNextBirthday, formatBirthdayDate, g
 import { renderStatsBar } from './components/StatsBar';
 import { renderCardMinimal } from './components/CardMinimal';
 import { renderCardPoker } from './components/CardPoker';
+import { renderFilterBar } from './components/FilterBar';
+import type { FilterState } from './components/FilterBar';
 import { BirthdayEditModal } from './modal';
 
 export class BirthdayDashboardView extends ItemView {
@@ -14,6 +16,12 @@ export class BirthdayDashboardView extends ItemView {
   private isWriting = false;
   private viewMode: BirthdayPluginSettings['viewMode'] = 'card';
   private expandedCardId: string | null = null;
+  private filterState: FilterState = {
+    searchQuery: '',
+    selectedGroup: '',
+    monthFilter: '',
+  };
+  private filterBarApi: { getState: () => FilterState; updateGroups: (entries: BirthdayEntry[]) => void } | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: BirthdayPlugin) {
     super(leaf);
@@ -52,14 +60,11 @@ export class BirthdayDashboardView extends ItemView {
 
     const content = containerEl.createDiv({ cls: 'birthday-dashboard-content' });
 
-    // Stats bar
-    renderStatsBar(content, this.birthdays);
+    // FilterBar
+    this.renderFilterBar(content);
 
-    if (this.viewMode === 'card') {
-      this.renderCardView(content);
-    } else {
-      this.renderListView(content);
-    }
+    // Body (stats + view content)
+    this.renderBody(content);
 
     // Listen for card expand events
     content.addEventListener('birthday-card-expand', ((e: CustomEvent) => {
@@ -67,6 +72,81 @@ export class BirthdayDashboardView extends ItemView {
       this.expandedCardId = this.expandedCardId === entryId ? null : entryId;
       this.render();
     }) as EventListener);
+  }
+
+  private applyFilter(entries: BirthdayEntry[]): BirthdayEntry[] {
+    let filtered = entries;
+
+    if (this.filterState.searchQuery) {
+      const q = this.filterState.searchQuery.toLowerCase();
+      filtered = filtered.filter((e) => e.name.toLowerCase().includes(q));
+    }
+
+    if (this.filterState.selectedGroup) {
+      filtered = filtered.filter((e) => (e.group || '') === this.filterState.selectedGroup);
+    }
+
+    if (this.filterState.monthFilter) {
+      const now = new Date();
+      let targetMonth = now.getMonth() + 1;
+      if (this.filterState.monthFilter === 'next') {
+        targetMonth = targetMonth === 12 ? 1 : targetMonth + 1;
+      }
+      filtered = filtered.filter((e) => {
+        const days = getDaysUntilNextBirthday(e);
+        if (days === null) return false;
+        const target = new Date();
+        target.setDate(target.getDate() + days);
+        return (target.getMonth() + 1) === targetMonth;
+      });
+    }
+
+    return filtered;
+  }
+
+  private renderFilterBar(container: HTMLElement): void {
+    this.filterBarApi = renderFilterBar({
+      container,
+      entries: this.birthdays,
+      groupOrder: this.plugin.settings.groupOrder,
+      onFilterChange: (state) => {
+        this.filterState = state;
+        this.renderBody(container);
+      },
+    });
+  }
+
+  private renderBody(container: HTMLElement): void {
+    // Remove existing content below FilterBar
+    const existingStats = container.querySelector('.birthday-stats-bar');
+    if (existingStats) existingStats.remove();
+    container.querySelectorAll('.birthday-section, .birthday-empty-state, .birthday-calendar-mount').forEach((el) => el.remove());
+
+    const filtered = this.applyFilter(this.birthdays);
+
+    // Stats bar (filtered numbers)
+    renderStatsBar(container, filtered);
+
+    // View content based on mode
+    if (this.viewMode === 'card') {
+      this.renderCardView(container, filtered);
+    } else if (this.viewMode === 'list') {
+      this.renderListView(container, filtered);
+    } else if (this.viewMode === 'month') {
+      this.renderMonthView(container, filtered);
+    } else if (this.viewMode === 'year') {
+      this.renderYearView(container, filtered);
+    }
+  }
+
+  private renderMonthView(_container: HTMLElement, _entries: BirthdayEntry[]): void {
+    const empty = _container.createDiv({ cls: 'birthday-empty-state' });
+    empty.createEl('p', { text: '月历视图开发中...' });
+  }
+
+  private renderYearView(_container: HTMLElement, _entries: BirthdayEntry[]): void {
+    const empty = _container.createDiv({ cls: 'birthday-empty-state' });
+    empty.createEl('p', { text: '年历视图开发中...' });
   }
 
   private renderHeader(container: HTMLElement): void {
@@ -82,33 +162,28 @@ export class BirthdayDashboardView extends ItemView {
     // View mode toggle
     const toggleGroup = actionsGroup.createDiv({ cls: 'birthday-view-toggle' });
 
-    const listBtn = toggleGroup.createEl('button', {
-      cls: `birthday-toggle-btn ${this.viewMode === 'list' ? 'is-active' : ''}`,
-      attr: { 'aria-label': '列表模式' },
-    });
-    setIcon(listBtn, 'list');
-    listBtn.addEventListener('click', () => {
-      if (this.viewMode !== 'list') {
-        this.viewMode = 'list';
-        this.plugin.settings.viewMode = 'list';
-        this.plugin.saveSettings();
-        this.render();
-      }
-    });
+    const modes: { mode: string; icon: string; label: string }[] = [
+      { mode: 'list', icon: 'list', label: '列表' },
+      { mode: 'card', icon: 'layout-grid', label: '卡片' },
+      { mode: 'month', icon: 'calendar-days', label: '月历' },
+      { mode: 'year', icon: 'calendar', label: '年历' },
+    ];
 
-    const cardBtn = toggleGroup.createEl('button', {
-      cls: `birthday-toggle-btn ${this.viewMode === 'card' ? 'is-active' : ''}`,
-      attr: { 'aria-label': '卡片模式' },
-    });
-    setIcon(cardBtn, 'layout-grid');
-    cardBtn.addEventListener('click', () => {
-      if (this.viewMode !== 'card') {
-        this.viewMode = 'card';
-        this.plugin.settings.viewMode = 'card';
-        this.plugin.saveSettings();
-        this.render();
-      }
-    });
+    for (const { mode, icon, label } of modes) {
+      const btn = toggleGroup.createEl('button', {
+        cls: `birthday-toggle-btn ${this.viewMode === mode ? 'is-active' : ''}`,
+        attr: { 'aria-label': label },
+      });
+      setIcon(btn, icon);
+      btn.addEventListener('click', () => {
+        if (this.viewMode !== mode) {
+          this.viewMode = mode as BirthdayPluginSettings['viewMode'];
+          this.plugin.settings.viewMode = mode as BirthdayPluginSettings['viewMode'];
+          this.plugin.saveSettings();
+          this.render();
+        }
+      });
+    }
 
     // Add button
     const addBtn = actionsGroup.createEl('button', { cls: 'birthday-add-btn' });
@@ -123,15 +198,15 @@ export class BirthdayDashboardView extends ItemView {
     });
   }
 
-  private renderCardView(container: HTMLElement): void {
-    if (this.birthdays.length === 0) {
+  private renderCardView(container: HTMLElement, entries: BirthdayEntry[]): void {
+    if (entries.length === 0) {
       const empty = container.createDiv({ cls: 'birthday-empty-state' });
       empty.createEl('p', { text: '还没有添加生日记录' });
       empty.createEl('p', { text: '点击上方按钮添加好友的生日吧' });
       return;
     }
 
-    const sorted = sortByUpcomingBirthday(this.birthdays);
+    const sorted = sortByUpcomingBirthday(entries);
     const cardStyle = this.plugin.settings.cardStyle;
 
     const todayEntries: BirthdayEntry[] = [];
@@ -196,15 +271,15 @@ export class BirthdayDashboardView extends ItemView {
     }
   }
 
-  private renderListView(container: HTMLElement): void {
-    if (this.birthdays.length === 0) {
+  private renderListView(container: HTMLElement, entries: BirthdayEntry[]): void {
+    if (entries.length === 0) {
       const empty = container.createDiv({ cls: 'birthday-empty-state' });
       empty.createEl('p', { text: '还没有添加生日记录' });
       empty.createEl('p', { text: '点击上方按钮添加好友的生日吧' });
       return;
     }
 
-    const sorted = sortByUpcomingBirthday(this.birthdays);
+    const sorted = sortByUpcomingBirthday(entries);
 
     const todayEntries: BirthdayEntry[] = [];
     const upcomingEntries: BirthdayEntry[] = [];
