@@ -327,7 +327,7 @@ export default class BirthdayPlugin extends Plugin {
       }
     }
 
-    // --- Channel 1: Obsidian Notice ---
+        // --- Channel 1: Obsidian Notice ---
     if (todayEntries.length > 0 && this.notificationState.lastNotifiedDate !== todayStr) {
       let noticeMsg: string;
       if (todayEntries.length === 1) {
@@ -337,30 +337,31 @@ export default class BirthdayPlugin extends Plugin {
         noticeMsg = `🎂 今天有${todayEntries.length}位朋友过生日：${names}`;
       }
       new Notice(noticeMsg, 8000);
+
+      // --- Channel 2: OS Notification (desktop only) ---
+      if (this.settings.enableOSNotification
+          && typeof Notification !== 'undefined') {
+        try {
+          if (Notification.permission === 'default') {
+            await Notification.requestPermission();
+          }
+          if (Notification.permission === 'granted') {
+            const title = '🎂 生日提醒';
+            const body = todayEntries.length === 1
+              ? `今天是${todayEntries[0].name}的生日！`
+              : `今天有${todayEntries.length}位朋友过生日`;
+            new Notification(title, { body, silent: false });
+          }
+        } catch (e) {
+          console.debug('[BirthdayPlugin] OS notification not available:', e);
+        }
+      }
+
       this.notificationState.lastNotifiedDate = todayStr;
       await this.saveNotificationState();
     }
 
-    // --- Channel 2: OS Notification (desktop only) ---
-    if (this.settings.enableOSNotification && todayEntries.length > 0
-        && typeof Notification !== 'undefined') {
-      try {
-        if (Notification.permission === 'default') {
-          await Notification.requestPermission();
-        }
-        if (Notification.permission === 'granted') {
-          const title = '🎂 生日提醒';
-          const body = todayEntries.length === 1
-            ? `今天是${todayEntries[0].name}的生日！`
-            : `今天有${todayEntries.length}位朋友过生日`;
-          new Notification(title, { body, silent: false });
-        }
-      } catch (e) {
-        console.debug('[BirthdayPlugin] OS notification not available:', e);
-      }
-    }
-
-    // --- Channel 3: Advance reminders ---
+// --- Channel 3: Advance reminders ---
     for (const { entry, days } of advanceEntries) {
       const lastDays = this.notificationState.lastAdvanceNotified[entry.id];
       if (lastDays === days) continue;
