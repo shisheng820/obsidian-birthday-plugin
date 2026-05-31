@@ -987,11 +987,17 @@
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-muted);
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .birthday-filter-search-input {
   width: 100%;
-  padding: 4px 8px 4px 28px;
+  padding: 4px 8px 4px 32px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 4px;
   background: var(--background-primary);
