@@ -1272,6 +1272,13 @@
   aspect-ratio: 1;
   border-radius: 2px;
   background: var(--background-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 6px;
+  color: var(--text-faint);
+  line-height: 1;
+  overflow: hidden;
 }
 
 .birthday-year-mini-cell.empty {
@@ -1288,6 +1295,7 @@
 
 .birthday-year-mini-cell.has-birthday.density-4 {
   background: color-mix(in srgb, var(--interactive-accent) 80%, transparent);
+  color: var(--text-on-accent);
 }
 
 .birthday-year-month-count {

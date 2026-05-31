@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生日插件 - 重新设计 Mockup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #1e1e2e;
+    --bg-card: #2a2a3d;
+    --bg-surface: #33334d;
+    --border: #44445a;
+    --text: #e0e0f0;
+    --text-muted: #8888aa;
+    --text-dim: #666688;
+    --accent: #7c6ff7;
+    --accent-glow: rgba(124, 111, 247, 0.3);
+    --red: #ff4466;
+    --orange: #ffaa33;
+    --green: #44cc88;
+    --gold: #ffd700;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', -apple-system, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #7c6ff7, #ff6b9d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 48px;
+  }
+
+  .section {
+    max-width: 960px;
+    margin: 0 auto 64px;
+  }
+
+  .section-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 24px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    background: var(--accent);
+    color: white;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+
+  .badge.tag-old { background: var(--red); }
+  .badge.tag-new { background: var(--green); }
+
+  /* ========================================= */
+  /*  Poker Card - Classic                     */
+  /* ========================================= */
+
+  .card-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .poker-card {
+    width: 260px;
+    height: 164px;
+    background: linear-gradient(145deg, #2e2e48, #252540);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .poker-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3), 0 0 0 1px var(--accent);
+    border-color: var(--accent);
+  }
+
+  .poker-card.is-today {
+    border-color: var(--red);
+    background: linear-gradient(145deg, #3a2030, #2e1828);
+  }
+
+  .poker-card.is-today:hover {
+    box-shadow: 0 12px 32px rgba(255, 68, 102, 0.2), 0 0 0 1px var(--red);
+  }
+
+  .card-inner {
+    display: flex;
+    height: 100%;
+    padding: 16px;
+    gap: 14px;
+    align-items: center;
+  }
+
+  /* Odometer timer */
+  .card-timer {
+    flex-shrink: 0;
+    width: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .odometer {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .odo-digit {
+    width: 32px;
+    height: 42px;
+    background: #1a1a2e;
+    border: 1px solid #3a3a55;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .odo-digit::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+  }
+
+  .odo-digit.today-digit {
+    color: var(--red);
+    background: linear-gradient(180deg, #2a1520, #1a0e15);
+    border-color: rgba(255, 68, 102, 0.4);
+    box-shadow: 0 0 12px rgba(255, 68, 102, 0.2);
+  }
+
+  .odo-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+    letter-spacing: 1px;
+  }
+
+  .odo-label.is-today {
+    color: var(--red);
+    font-weight: 600;
+  }
+
+  /* Card info */
+  .card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .card-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .card-pin { color: var(--gold); font-size: 12px; }
+
+  .card-name {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-date { font-size: 12px; color: var(--text-muted); }
+  .card-age { font-size: 12px; color: var(--accent); font-weight: 500; }
+
+  .card-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-style: italic;
+    opacity: 0.7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-corner {
+    position: absolute;
+    font-size: 10px;
+    color: var(--text-muted);
+    opacity: 0.4;
+    font-weight: 600;
+  }
+
+  .card-corner.top-left { top: 6px; left: 10px; }
+  .card-corner.bottom-right { bottom: 6px; right: 10px; transform: rotate(180deg); }
+
+  /* ========================================= */
+  /*  Gauge comparison                         */
+  /* ========================================= */
+
+  .gauge-comparison {
+    display: flex;
+    gap: 48px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .gauge-box { text-align: center; }
+
+  .gauge-box .label {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  .comparison-label {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+
+  .comparison-label.before { background: rgba(255, 68, 102, 0.15); color: var(--red); }
+  .comparison-label.after { background: rgba(68, 204, 136, 0.15); color: var(--green); }
+
+  /* ========================================= */
+  /*  Date Picker                              */
+  /* ========================================= */
+
+  .datepicker-mockup {
+    max-width: 380px;
+    margin: 0 auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .dp-header {
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dp-header-title { font-size: 15px; font-weight: 600; }
+
+  .dp-calendar-toggle {
+    display: flex;
+    gap: 2px;
+    background: var(--bg-surface);
+    border-radius: 8px;
+    padding: 2px;
+  }
+
+  .dp-toggle-btn {
+    padding: 4px 12px;
+    font-size: 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 6px;
+    font-family: 'Noto Sans SC', sans-serif;
+    transition: all 0.15s;
+  }
+
+  .dp-toggle-btn.active {
+    background: var(--accent);
+    color: white;
+  }
+
+  .dp-nav {
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .dp-nav-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+
+  .dp-nav-btn:hover { background: var(--bg-surface); color: var(--text); }
+
+  .dp-nav-label { font-size: 15px; font-weight: 600; }
+
+  .dp-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 0 16px;
+    margin-bottom: 4px;
+  }
+
+  .dp-weekday {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+    padding: 6px 0;
+  }
+
+  .dp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 0 12px 16px;
+    gap: 2px;
+  }
+
+  .dp-day {
+    text-align: center;
+    padding: 8px 0;
+    font-size: 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text);
+    border: none;
+    background: none;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+
+  .dp-day:hover { background: var(--bg-surface); }
+  .dp-day.today { color: var(--accent); font-weight: 700; }
+  .dp-day.selected { background: var(--accent); color: white; font-weight: 600; }
+  .dp-day.other-month { color: var(--text-dim); opacity: 0.4; }
+
+  .dp-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dp-footer-input {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .dp-quick-value {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 13px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-width: 34px;
+    text-align: center;
+  }
+
+  .dp-confirm-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+    transition: opacity 0.15s;
+  }
+
+  .dp-confirm-btn:hover { opacity: 0.85; }
+
+  /* ========================================= */
+  /*  Dashboard preview                        */
+  /* ========================================= */
+
+  .dashboard-preview {
+    max-width: 920px;
+    margin: 0 auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .dash-header {
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(124,111,247,0.05), transparent);
+  }
+
+  .dash-header h3 {
+    font-size: 18px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dash-header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .dash-add-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .dash-content { padding: 20px 24px; }
+
+  .dash-section-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dash-section-label.today-label { color: var(--red); }
+
+  .dash-section-label.today-label::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    display: inline-block;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .dash-cards { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+
+  .add-card-placeholder {
+    width: 260px;
+    height: 164px;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .add-card-placeholder:hover {
+    border-color: var(--accent);
+    background: rgba(124, 111, 247, 0.05);
+  }
+
+  .add-card-placeholder .plus {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--text-muted);
+  }
+
+  .add-card-placeholder .add-text { font-size: 13px; color: var(--text-muted); }
+
+  .dash-summary {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .summary-chip {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .summary-chip .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  .summary-chip .label { color: var(--text-muted); font-size: 12px; }
+
+  /* ========================================= */
+  /*  Minimal variant                          */
+  /* ========================================= */
+
+  .poker-card-minimal {
+    width: 260px;
+    height: 164px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .poker-card-minimal:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+    border-color: var(--accent);
+  }
+
+  .poker-card-minimal.is-today { border-color: var(--red); }
+
+  .card-min-inner {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 18px;
+    justify-content: space-between;
+  }
+
+  .card-min-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .card-min-name { font-size: 17px; font-weight: 600; color: var(--text); }
+  .card-min-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .card-min-countdown {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .card-min-countdown .unit { font-size: 14px; font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+  .card-min-countdown.today { color: var(--red); }
+
+  .stopwatch-bar {
+    height: 4px;
+    background: var(--bg-surface);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .stopwatch-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease; }
+  .stopwatch-fill.soon { background: linear-gradient(90deg, var(--red), var(--orange)); }
+  .stopwatch-fill.normal { background: linear-gradient(90deg, var(--accent), #9988ff); }
+  .stopwatch-fill.far { background: linear-gradient(90deg, var(--text-muted), var(--border)); }
+
+  .card-min-bottom { display: flex; justify-content: space-between; align-items: center; }
+
+  .card-min-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-weight: 500;
+  }
+
+  .card-min-tag.solar { background: rgba(124, 111, 247, 0.15); color: var(--accent); }
+  .card-min-tag.lunar { background: rgba(255, 170, 51, 0.15); color: var(--orange); }
+</style>
+</head>
+<body>
+
+<h1>🎂 生日倒计时插件 — 重新设计</h1>
+<p class="subtitle">横向扑克牌卡片 · 码表倒计时 · 公农历日期选择器</p>
+
+<!-- ===== FULL DASHBOARD PREVIEW ===== -->
+<div class="section">
+  <div class="section-title">🎴 整体面板预览 <span class="badge tag-new">设计方案</span></div>
+
+  <div class="dashboard-preview">
+    <div class="dash-header">
+      <h3>🎂 生日倒计时</h3>
+      <div class="dash-header-actions">
+        <div class="dp-calendar-toggle">
+          <button class="dp-toggle-btn active">卡片</button>
+          <button class="dp-toggle-btn">列表</button>
+        </div>
+        <button class="dash-add-btn">+ 添加</button>
+      </div>
+    </div>
+    <div class="dash-content">
+      <div class="dash-summary">
+        <div class="summary-chip"><span class="num">12</span><span class="label">总记录</span></div>
+        <div class="summary-chip"><span class="num" style="color:var(--red)">2</span><span class="label">今日生日</span></div>
+        <div class="summary-chip"><span class="num" style="color:var(--orange)">5</span><span class="label">30天内</span></div>
+      </div>
+
+      <div class="dash-section-label today-label">今天生日</div>
+      <div class="dash-cards">
+        <div class="poker-card is-today">
+          <span class="card-corner top-left">♦</span>
+          <span class="card-corner bottom-right">♦</span>
+          <div class="card-inner">
+            <div class="card-timer">
+              <div class="odometer">
+                <div class="odo-digit today-digit">0</div>
+                <div class="odo-digit today-digit">0</div>
+                <div class="odo-digit today-digit">0</div>
+              </div>
+              <div class="odo-label is-today">🎂 今天！</div>
+            </div>
+            <div class="card-info">
+              <div class="card-name-row"><span class="card-pin">📌</span><span class="card-name">小明</span></div>
+              <div class="card-date">公历 5月29日</div>
+              <div class="card-age">25岁</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-section-label">即将到来</div>
+      <div class="dash-cards">
+        <div class="poker-card">
+          <span class="card-corner top-left">♠</span>
+          <span class="card-corner bottom-right">♠</span>
+          <div class="card-inner">
+            <div class="card-timer">
+              <div class="odometer">
+                <div class="odo-digit">0</div>
+                <div class="odo-digit">0</div>
+                <div class="odo-digit">3</div>
+              </div>
+              <div class="odo-label">天后</div>
+            </div>
+            <div class="card-info">
+              <div class="card-name-row"><span class="card-name">小红</span></div>
+              <div class="card-date">公历 6月1日</div>
+              <div class="card-age">24岁</div>
+              <div class="card-note">高中同学</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="poker-card">
+          <span class="card-corner top-left">♥</span>
+          <span class="card-corner bottom-right">♥</span>
+          <div class="card-inner">
+            <div class="card-timer">
+              <div class="odometer">
+                <div class="odo-digit">0</div>
+                <div class="odo-digit">1</div>
+                <div class="odo-digit">5</div>
+              </div>
+              <div class="odo-label">天后</div>
+            </div>
+            <div class="card-info">
+              <div class="card-name-row"><span class="card-name">老王</span></div>
+              <div class="card-date">农历 五月初五</div>
+              <div class="card-age">30岁</div>
+              <div class="card-note">大学室友</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="poker-card">
+          <span class="card-corner top-left">♣</span>
+          <span class="card-corner bottom-right">♣</span>
+          <div class="card-inner">
+            <div class="card-timer">
+              <div class="odometer">
+                <div class="odo-digit">0</div>
+                <div class="odo-digit">8</div>
+                <div class="odo-digit">8</div>
+              </div>
+              <div class="odo-label">天后</div>
+            </div>
+            <div class="card-info">
+              <div class="card-name-row"><span class="card-pin">📌</span><span class="card-name">张经理</span></div>
+              <div class="card-date">公历 8月25日</div>
+              <div class="card-age">35岁</div>
+              <div class="card-note">工作伙伴</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="add-card-placeholder">
+          <div class="plus">+</div>
+          <span class="add-text">添加生日</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== GAUGE COMPARISON ===== -->
+<div class="section">
+  <div class="section-title">⏱ 倒计时样式对比</div>
+
+  <div class="gauge-comparison">
+    <div class="gauge-box">
+      <div class="comparison-label before">❌ 当前（300天后 — 几乎看不到弧线）</div>
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#44445a" stroke-width="6"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#7c6ff7" stroke-width="6"
+          stroke-dasharray="326.73" stroke-dashoffset="308.48"
+          stroke-linecap="round" transform="rotate(-90 60 60)"/>
+        <text x="60" y="56" text-anchor="middle" dominant-baseline="central" fill="#e0e0f0" font-size="22" font-weight="700">300</text>
+        <text x="60" y="76" text-anchor="middle" dominant-baseline="central" fill="#8888aa" font-size="10">天后</text>
+      </svg>
+    </div>
+
+    <div class="gauge-box">
+      <div class="comparison-label after">✅ 码表样式（清晰直观）</div>
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#7c6ff7"/>
+            <stop offset="100%" stop-color="#ff6b9d"/>
+          </linearGradient>
+        </defs>
+        <path d="M 20 85 A 50 50 0 1 1 100 85" fill="none" stroke="#44445a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 20 85 A 50 50 0 1 1 100 85" fill="none" stroke="url(#grad1)" stroke-width="5"
+          stroke-linecap="round" stroke-dasharray="270" stroke-dashoffset="49"/>
+        <circle cx="60" cy="60" r="44" fill="none" stroke="#33334d" stroke-width="1" stroke-dasharray="2 8.3"/>
+        <circle cx="60" cy="55" r="20" fill="rgba(124,111,247,0.05)"/>
+        <text x="60" y="48" text-anchor="middle" dominant-baseline="central" fill="#e0e0f0" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700">300</text>
+        <text x="60" y="68" text-anchor="middle" dominant-baseline="central" fill="#8888aa" font-size="10" font-weight="500">天</text>
+        <text x="60" y="98" text-anchor="middle" dominant-baseline="central" fill="#7c6ff7" font-size="10" font-weight="600">DAYS LEFT</text>
+      </svg>
+    </div>
+
+    <div class="gauge-box">
+      <div class="comparison-label after">✅ 今日生日（醒目红色）</div>
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <path d="M 20 85 A 50 50 0 1 1 100 85" fill="none" stroke="#44445a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 20 85 A 50 50 0 1 1 100 85" fill="none" stroke="#ff4466" stroke-width="6"
+          stroke-linecap="round" stroke-dasharray="270" stroke-dashoffset="0"/>
+        <circle cx="60" cy="55" r="22" fill="rgba(255,68,102,0.08)"/>
+        <text x="60" y="48" text-anchor="middle" dominant-baseline="central" fill="#ff4466" font-size="16" font-weight="700">🎂</text>
+        <text x="60" y="68" text-anchor="middle" dominant-baseline="central" fill="#ff4466" font-size="11" font-weight="600">今天!</text>
+        <text x="60" y="98" text-anchor="middle" dominant-baseline="central" fill="#ff4466" font-size="10" font-weight="600">HAPPY BIRTHDAY</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DATE PICKER - GREGORIAN ===== -->
+<div class="section">
+  <div class="section-title">📅 日期选择器 — 公历模式 <span class="badge tag-new">新功能</span></div>
+
+  <div class="datepicker-mockup">
+    <div class="dp-header">
+      <div class="dp-header-title">选择生日日期</div>
+      <div class="dp-calendar-toggle">
+        <button class="dp-toggle-btn active">公历</button>
+        <button class="dp-toggle-btn">农历</button>
+      </div>
+    </div>
+    <div class="dp-nav">
+      <button class="dp-nav-btn">◀</button>
+      <span class="dp-nav-label">2026年 5月</span>
+      <button class="dp-nav-btn">▶</button>
+    </div>
+    <div class="dp-weekdays">
+      <div class="dp-weekday">日</div><div class="dp-weekday">一</div><div class="dp-weekday">二</div>
+      <div class="dp-weekday">三</div><div class="dp-weekday">四</div><div class="dp-weekday">五</div><div class="dp-weekday">六</div>
+    </div>
+    <div class="dp-grid">
+      <button class="dp-day other-month">27</button><button class="dp-day other-month">28</button>
+      <button class="dp-day other-month">29</button><button class="dp-day other-month">30</button>
+      <button class="dp-day">1</button><button class="dp-day">2</button><button class="dp-day">3</button>
+      <button class="dp-day">4</button><button class="dp-day">5</button><button class="dp-day">6</button>
+      <button class="dp-day">7</button><button class="dp-day">8</button><button class="dp-day">9</button><button class="dp-day">10</button>
+      <button class="dp-day">11</button><button class="dp-day">12</button><button class="dp-day">13</button>
+      <button class="dp-day">14</button><button class="dp-day">15</button><button class="dp-day">16</button><button class="dp-day">17</button>
+      <button class="dp-day">18</button><button class="dp-day">19</button><button class="dp-day">20</button>
+      <button class="dp-day">21</button><button class="dp-day">22</button><button class="dp-day">23</button><button class="dp-day">24</button>
+      <button class="dp-day">25</button><button class="dp-day">26</button><button class="dp-day">27</button>
+      <button class="dp-day">28</button><button class="dp-day today selected">29</button><button class="dp-day">30</button><button class="dp-day">31</button>
+      <button class="dp-day other-month">1</button><button class="dp-day other-month">2</button><button class="dp-day other-month">3</button>
+      <button class="dp-day other-month">4</button><button class="dp-day other-month">5</button>
+      <button class="dp-day other-month">6</button><button class="dp-day other-month">7</button>
+    </div>
+    <div class="dp-footer">
+      <div class="dp-footer-input">
+        <span>已选:</span>
+        <span class="dp-quick-value">5</span><span>月</span>
+        <span class="dp-quick-value">29</span><span>日</span>
+        <span style="color:var(--orange);font-size:11px;margin-left:4px;">= 农历 四月十三</span>
+      </div>
+      <button class="dp-confirm-btn">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DATE PICKER - LUNAR ===== -->
+<div class="section">
+  <div class="section-title">🌙 日期选择器 — 农历模式</div>
+
+  <div class="datepicker-mockup">
+    <div class="dp-header">
+      <div class="dp-header-title">选择生日日期</div>
+      <div class="dp-calendar-toggle">
+        <button class="dp-toggle-btn">公历</button>
+        <button class="dp-toggle-btn active">农历</button>
+      </div>
+    </div>
+    <div class="dp-nav">
+      <button class="dp-nav-btn">◀</button>
+      <span class="dp-nav-label">五月</span>
+      <button class="dp-nav-btn">▶</button>
+    </div>
+    <div class="dp-weekdays">
+      <div class="dp-weekday">初</div><div class="dp-weekday">一</div><div class="dp-weekday">二</div>
+      <div class="dp-weekday">三</div><div class="dp-weekday">四</div><div class="dp-weekday">五</div><div class="dp-weekday">六</div>
+    </div>
+    <div class="dp-grid">
+      <button class="dp-day">初一</button><button class="dp-day">初二</button><button class="dp-day">初三</button>
+      <button class="dp-day">初四</button><button class="dp-day">初五</button><button class="dp-day">初六</button><button class="dp-day">初七</button>
+      <button class="dp-day">初八</button><button class="dp-day">初九</button><button class="dp-day">初十</button>
+      <button class="dp-day">十一</button><button class="dp-day">十二</button><button class="dp-day selected">十三</button><button class="dp-day">十四</button>
+      <button class="dp-day">十五</button><button class="dp-day">十六</button><button class="dp-day">十七</button>
+      <button class="dp-day">十八</button><button class="dp-day">十九</button><button class="dp-day">二十</button><button class="dp-day">廿一</button>
+      <button class="dp-day">廿二</button><button class="dp-day">廿三</button><button class="dp-day">廿四</button>
+      <button class="dp-day">廿五</button><button class="dp-day">廿六</button><button class="dp-day">廿七</button><button class="dp-day">廿八</button>
+      <button class="dp-day">廿九</button><button class="dp-day">三十</button>
+    </div>
+    <div class="dp-footer">
+      <div class="dp-footer-input">
+        <span>农历 五月十三</span>
+        <span style="color:var(--accent);font-size:11px;margin-left:4px;">= 公历 6月28日</span>
+      </div>
+      <button class="dp-confirm-btn">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MINIMAL VARIANT ===== -->
+<div class="section">
+  <div class="section-title">🎴 备选方案：极简卡片 <span class="badge">备选</span></div>
+
+  <div class="card-row">
+    <div class="poker-card-minimal is-today">
+      <div class="card-min-inner">
+        <div class="card-min-top">
+          <div>
+            <div class="card-min-name">📌 小明</div>
+            <div class="card-min-date">公历 5月29日 · 25岁</div>
+          </div>
+        </div>
+        <div>
+          <div class="card-min-countdown today">今天生日！</div>
+          <div class="stopwatch-bar"><div class="stopwatch-fill soon" style="width:100%"></div></div>
+        </div>
+        <div class="card-min-bottom"><span class="card-min-tag solar">公历</span></div>
+      </div>
+    </div>
+
+    <div class="poker-card-minimal">
+      <div class="card-min-inner">
+        <div class="card-min-top">
+          <div>
+            <div class="card-min-name">小红</div>
+            <div class="card-min-date">公历 6月1日 · 24岁</div>
+          </div>
+        </div>
+        <div>
+          <div class="card-min-countdown" style="color:var(--accent)">3<span class="unit">天</span></div>
+          <div class="stopwatch-bar"><div class="stopwatch-fill soon" style="width:99%"></div></div>
+        </div>
+        <div class="card-min-bottom"><span class="card-min-tag solar">公历</span></div>
+      </div>
+    </div>
+
+    <div class="poker-card-minimal">
+      <div class="card-min-inner">
+        <div class="card-min-top">
+          <div>
+            <div class="card-min-name">老王</div>
+            <div class="card-min-date">农历 五月初五 · 30岁</div>
+          </div>
+        </div>
+        <div>
+          <div class="card-min-countdown" style="color:var(--accent)">15<span class="unit">天</span></div>
+          <div class="stopwatch-bar"><div class="stopwatch-fill normal" style="width:96%"></div></div>
+        </div>
+        <div class="card-min-bottom"><span class="card-min-tag lunar">农历</span></div>
+      </div>
+    </div>
+
+    <div class="poker-card-minimal">
+      <div class="card-min-inner">
+        <div class="card-min-top">
+          <div>
+            <div class="card-min-name">📌 张经理</div>
+            <div class="card-min-date">公历 8月25日 · 35岁</div>
+          </div>
+        </div>
+        <div>
+          <div class="card-min-countdown" style="color:var(--text-muted)">88<span class="unit">天</span></div>
+          <div class="stopwatch-bar"><div class="stopwatch-fill far" style="width:76%"></div></div>
+        </div>
+        <div class="card-min-bottom"><span class="card-min-tag solar">公历</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

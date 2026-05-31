@@ -69,6 +69,7 @@ export function renderYearHeatmap(options: YearHeatmapOptions): void {
     // Day cells
     for (let d = 1; d <= daysInMonth; d++) {
       const cell = miniGrid.createDiv({ cls: 'birthday-year-mini-cell' });
+      cell.setText(String(d));
       const count = monthCounts[m].get(d) || 0;
       if (count > 0) {
         cell.addClass('has-birthday');

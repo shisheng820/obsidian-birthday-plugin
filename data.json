@@ -1,0 +1,10 @@
+{
+  "birthdayFilePath": "生日.md",
+  "viewMode": "card",
+  "cardStyle": "minimal",
+  "enableOSNotification": true,
+  "notificationAdvanceDays": [],
+  "enableRibbonBadge": true,
+  "celebrationEffects": true,
+  "groupOrder": []
+}
