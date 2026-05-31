@@ -942,3 +942,24 @@
   padding-top: 16px;
   border-top: 1px solid var(--background-modifier-border);
 }
+
+/* ============================================= */
+/*  Ribbon Badge                                 */
+/* ============================================= */
+.birthday-ribbon-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background-color: #e53935;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  padding: 0 4px;
+  pointer-events: none;
+  z-index: 1;
+}
