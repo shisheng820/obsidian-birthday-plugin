@@ -1507,7 +1507,7 @@ var BirthdayEditModal = class extends import_obsidian4.Modal {
     new import_obsidian4.ButtonComponent(btnGroup).setButtonText("\u53D6\u6D88").onClick(() => this.close());
   }
   saveEntry() {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e, _f;
     const name = this.nameEl.value.trim();
     const birthYear = this.birthYearEl.value ? parseInt(this.birthYearEl.value) : void 0;
     const notes = this.notesEl.value.trim();
@@ -1538,6 +1538,8 @@ var BirthdayEditModal = class extends import_obsidian4.Modal {
       calendarType: this.datePickerResult.calendarType,
       notes,
       createdAt: (_d = (_c = this.entry) == null ? void 0 : _c.createdAt) != null ? _d : Date.now(),
+      pinned: (_e = this.entry) == null ? void 0 : _e.pinned,
+      pinOrder: (_f = this.entry) == null ? void 0 : _f.pinOrder,
       group: group || void 0
     };
     this.onSave(entry);
@@ -2606,7 +2608,7 @@ function parseBirthdayTable(content) {
         inTable = false;
         continue;
       }
-      const cols = line.split("|").map((c) => c.trim()).filter((c) => c.length > 0);
+      const cols = line.split("|").map((c) => c.trim()).slice(1, -1);
       if (cols.length < 3)
         continue;
       const name = cols[0];
