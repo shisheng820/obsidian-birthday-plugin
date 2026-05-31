@@ -1593,6 +1593,12 @@ function renderCardMinimal(opts) {
     cls: `birthday-card-tag ${isLunar ? "lunar" : "solar"}`,
     text: tagLabel
   });
+  if (entry.notes) {
+    bottom.createEl("span", {
+      cls: "birthday-card-min-notes",
+      text: entry.notes
+    });
+  }
   if (isExpanded) {
     const details = card.createDiv({ cls: "birthday-card-details" });
     if (entry.notes) {

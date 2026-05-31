@@ -73,6 +73,13 @@ export function renderCardMinimal(opts: CardMinimalOptions): void {
     text: tagLabel,
   });
 
+  if (entry.notes) {
+    bottom.createEl('span', {
+      cls: 'birthday-card-min-notes',
+      text: entry.notes,
+    });
+  }
+
   // Expanded details
   if (isExpanded) {
     const details = card.createDiv({ cls: 'birthday-card-details' });
