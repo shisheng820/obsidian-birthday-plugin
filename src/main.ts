@@ -1,6 +1,6 @@
 import { Plugin, Notice, addIcon, TFile, normalizePath } from 'obsidian';
-import { DEFAULT_SETTINGS, VIEW_TYPE_BIRTHDAY } from './types';
-import type { BirthdayPluginSettings, BirthdayEntry } from './types';
+import { DEFAULT_SETTINGS, VIEW_TYPE_BIRTHDAY, DEFAULT_NOTIFICATION_STATE } from './types';
+import type { BirthdayPluginSettings, BirthdayEntry, NotificationState } from './types';
 import { BirthdaySettingTab } from './settings';
 import { BirthdayDashboardView } from './views';
 
@@ -151,9 +151,17 @@ function generateBirthdayTable(entries: BirthdayEntry[]): string {
 export default class BirthdayPlugin extends Plugin {
   settings: BirthdayPluginSettings;
   private view: BirthdayDashboardView | null = null;
+  private notificationState: NotificationState = DEFAULT_NOTIFICATION_STATE;
+  private ribbonBadgeEl: HTMLElement | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
+
+    // Load notification state from data.json
+    const savedData = await this.loadData();
+    if (savedData?.notificationState) {
+      this.notificationState = Object.assign({}, DEFAULT_NOTIFICATION_STATE, savedData.notificationState);
+    }
 
     // Register custom icon
     addIcon('cake', CAKE_ICON);
@@ -274,6 +282,12 @@ export default class BirthdayPlugin extends Plugin {
       console.error('Failed to write birthdays to file:', e);
       new Notice('写入生日文件失败，请检查文件路径和权限。');
     }
+  }
+
+  private async saveNotificationState(): Promise<void> {
+    const data = (await this.loadData()) || {};
+    data.notificationState = this.notificationState;
+    await this.saveData(data);
   }
 
   /**
