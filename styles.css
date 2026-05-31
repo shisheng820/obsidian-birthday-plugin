@@ -1342,32 +1342,3 @@
   color: var(--text-normal);
 }
 
-/* ============================================= */
-/*  View Toggle (4 modes)                        */
-/* ============================================= */
-.birthday-view-toggle {
-  display: flex;
-  gap: 2px;
-}
-
-.birthday-toggle-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.birthday-toggle-btn:hover {
-  background: var(--background-modifier-hover);
-}
-
-.birthday-toggle-btn.is-active {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}

@@ -67,7 +67,6 @@ export class BirthdaySettingTab extends PluginSettingTab {
 
     const advanceDaysContainer = advanceDaysSetting.settingEl.createDiv({ cls: 'birthday-setting-checkboxes' });
     const advanceOptions = [
-      { value: 0, label: '当天' },
       { value: 1, label: '1天前' },
       { value: 3, label: '3天前' },
       { value: 7, label: '7天前' },

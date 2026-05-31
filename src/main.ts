@@ -77,17 +77,18 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid month ${month}`);
         continue;
       }
-      if (day < 1 || day > 31) {
-        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid day ${day}`);
-        continue;
-      }
-
       const calendarTypeStr = cols[3] || '';
       let calendarType: 'gregorian' | 'lunar' | 'lunar-leap' = 'gregorian';
       if (calendarTypeStr.includes('闰')) {
         calendarType = 'lunar-leap';
       } else if (calendarTypeStr.includes('农历')) {
         calendarType = 'lunar';
+      }
+
+      const maxDay = calendarType === 'gregorian' ? 31 : 30;
+      if (day < 1 || day > maxDay) {
+        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid day ${day} for ${calendarType}`);
+        continue;
       }
 
       const birthYearRaw = cols[4] ? parseInt(cols[4]) : undefined;
