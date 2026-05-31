@@ -39,9 +39,9 @@ function generateId(): string {
 /**
  * Parse a markdown table section into birthday entries.
  * Expects format:
- *   | 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 |
- *   | --- | --- | --- | --- | --- | --- |
- *   | 张三 | 5 | 20 | 公历 | 1990 | 好友 |
+ *   | 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 | 排序 | 分组 |
+ *   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+ *   | 张三 | 5 | 20 | 公历 | 1990 | 好友 | yes | 1 | 家人 |
  */
 function parseBirthdayTable(content: string): BirthdayEntry[] {
   const lines = content.split('\n');
@@ -51,10 +51,9 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
 
-    // Detect table header row
     if (line.startsWith('|') && line.includes('名字') && !inTable) {
       inTable = true;
-      i++; // skip separator line (| --- | --- | ...)
+      i++; // skip separator line
       continue;
     }
 
@@ -64,7 +63,6 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         continue;
       }
 
-      // Parse row: split by | and trim each cell
       const cols = line.split('|').map((c) => c.trim()).filter((c) => c.length > 0);
       if (cols.length < 3) continue;
 
@@ -73,6 +71,16 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
       const day = parseInt(cols[2]);
       if (!name || isNaN(month) || isNaN(day)) continue;
 
+      // Data validation
+      if (month < 1 || month > 12) {
+        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid month ${month}`);
+        continue;
+      }
+      if (day < 1 || day > 31) {
+        console.warn(`[BirthdayPlugin] Skipping entry "${name}": invalid day ${day}`);
+        continue;
+      }
+
       const calendarTypeStr = cols[3] || '';
       let calendarType: 'gregorian' | 'lunar' | 'lunar-leap' = 'gregorian';
       if (calendarTypeStr.includes('闰')) {
@@ -80,20 +88,37 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
       } else if (calendarTypeStr.includes('农历')) {
         calendarType = 'lunar';
       }
-      const birthYear = cols[4] ? parseInt(cols[4]) : undefined;
+
+      const birthYearRaw = cols[4] ? parseInt(cols[4]) : undefined;
+      const birthYear = (birthYearRaw !== undefined && !isNaN(birthYearRaw) && birthYearRaw >= 1900)
+        ? birthYearRaw : undefined;
+      if (birthYearRaw !== undefined && birthYear === undefined) {
+        console.warn(`[BirthdayPlugin] Invalid birthYear "${cols[4]}" for "${name}", cleared`);
+      }
+
       const notes = cols[5] || '';
+      const pinned = cols[6]?.trim().toLowerCase() === 'yes' ? true : undefined;
+      const pinOrderRaw = cols[7] ? parseInt(cols[7]) : undefined;
+      const pinOrder = (pinOrderRaw !== undefined && !isNaN(pinOrderRaw)) ? pinOrderRaw : undefined;
+      if (cols[7] && pinOrder === undefined) {
+        console.warn(`[BirthdayPlugin] Invalid pinOrder "${cols[7]}" for "${name}", cleared`);
+      }
+
+      // v2.2: parse group from column 9 (index 8)
+      const group = cols[8] || undefined;
 
       entries.push({
         id: generateId(),
         name,
-        birthYear: birthYear && !isNaN(birthYear) ? birthYear : undefined,
+        birthYear,
         month,
         day,
         calendarType,
         notes,
         createdAt: Date.now(),
-        pinned: cols[6]?.trim().toLowerCase() === 'yes' ? true : undefined,
-        pinOrder: cols[7] ? parseInt(cols[7]) || undefined : undefined,
+        pinned,
+        pinOrder,
+        group,
       });
     }
   }
@@ -106,8 +131,8 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
  */
 function generateBirthdayTable(entries: BirthdayEntry[]): string {
   const lines: string[] = [];
-  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 | 排序 |');
-  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+  lines.push('| 名字 | 月份 | 日期 | 历法 | 出生年 | 备注 | 置顶 | 排序 | 分组 |');
+  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 
   for (const entry of entries) {
     let typeLabel: string;
@@ -116,7 +141,8 @@ function generateBirthdayTable(entries: BirthdayEntry[]): string {
     else typeLabel = '公历';
     const yearStr = entry.birthYear ? String(entry.birthYear) : '';
     const notes = entry.notes || '';
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} | ${entry.pinOrder ?? ''} |`);
+    const group = entry.group || '';
+    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} | ${entry.pinOrder ?? ''} | ${group} |`);
   }
 
   return lines.join('\n');
