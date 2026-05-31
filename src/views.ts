@@ -1,6 +1,6 @@
 import { ItemView, WorkspaceLeaf, Notice, setIcon } from 'obsidian';
 import { VIEW_TYPE_BIRTHDAY } from './types';
-import type { BirthdayEntry } from './types';
+import type { BirthdayEntry, BirthdayPluginSettings } from './types';
 import type BirthdayPlugin from './main';
 import { sortByUpcomingBirthday, getDaysUntilNextBirthday, formatBirthdayDate, getAge, getCountdownLabel } from './utils';
 import { renderStatsBar } from './components/StatsBar';
@@ -12,7 +12,7 @@ export class BirthdayDashboardView extends ItemView {
   private plugin: BirthdayPlugin;
   private birthdays: BirthdayEntry[] = [];
   private isWriting = false;
-  private viewMode: 'list' | 'card' = 'card';
+  private viewMode: BirthdayPluginSettings['viewMode'] = 'card';
   private expandedCardId: string | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: BirthdayPlugin) {
