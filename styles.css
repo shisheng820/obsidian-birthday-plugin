@@ -978,33 +978,43 @@
 .birthday-filter-search {
   flex: 1;
   min-width: 140px;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  background: var(--background-primary);
 }
 
 .birthday-filter-search-icon {
-  flex-shrink: 0;
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--text-muted);
-  width: 14px;
-  height: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
+}
+
+.birthday-filter-search-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 .birthday-filter-search-input {
-  flex: 1;
-  padding: 4px 0;
-  border: none;
-  background: transparent;
-  color: var(--text-normal);
+  width: 100%;
+  padding: 5px 10px 5px 32px !important;
+  border: 1px solid var(--background-modifier-border) !important;
+  border-radius: 6px !important;
+  background: var(--background-primary) !important;
+  color: var(--text-normal) !important;
   font-size: 13px;
   outline: none;
+  box-sizing: border-box;
+}
+
+.birthday-filter-search-input:focus {
+  border-color: var(--interactive-accent);
 }
 
 .birthday-filter-search-input::placeholder {
