@@ -26,6 +26,8 @@ export class BirthdayDashboardView extends ItemView {
     monthFilter: '',
   };
   private filterBarApi: { getState: () => FilterState; updateGroups: (entries: BirthdayEntry[]) => void } | null = null;
+  private confettiShownDate: string = '';
+  private contentEl: HTMLElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: BirthdayPlugin) {
     super(leaf);
@@ -62,7 +64,8 @@ export class BirthdayDashboardView extends ItemView {
 
     this.renderHeader(containerEl);
 
-    const content = containerEl.createDiv({ cls: 'birthday-dashboard-content' });
+    this.contentEl = containerEl.createDiv({ cls: 'birthday-dashboard-content' });
+    const content = this.contentEl;
 
     // FilterBar
     this.renderFilterBar(content);
@@ -113,6 +116,7 @@ export class BirthdayDashboardView extends ItemView {
       container,
       entries: this.birthdays,
       groupOrder: this.plugin.settings.groupOrder,
+      initialState: this.filterState,
       onFilterChange: (state) => {
         this.filterState = state;
         this.renderBody(container);
@@ -262,6 +266,8 @@ export class BirthdayDashboardView extends ItemView {
 
     const sorted = sortByUpcomingBirthday(entries);
     const cardStyle = this.plugin.settings.cardStyle;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     const todayEntries: BirthdayEntry[] = [];
     const upcomingEntries: BirthdayEntry[] = [];
@@ -302,14 +308,17 @@ export class BirthdayDashboardView extends ItemView {
           });
         }, todayEntries[i].name);
 
-        if (this.plugin.settings.celebrationEffects) {
-          // Get the last child of the grid which is the card we just rendered
+        if (this.plugin.settings.celebrationEffects && !this.confettiShownDate) {
           const lastCard = grid.lastElementChild;
           if (lastCard instanceof HTMLElement) {
             this.addConfetti(lastCard);
           }
         }
       }
+    }
+
+    if (this.confettiShownDate !== todayStr) {
+      this.confettiShownDate = todayStr;
     }
 
     // Upcoming section
@@ -346,6 +355,8 @@ export class BirthdayDashboardView extends ItemView {
     }
 
     const sorted = sortByUpcomingBirthday(entries);
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     const todayEntries: BirthdayEntry[] = [];
     const upcomingEntries: BirthdayEntry[] = [];
@@ -370,12 +381,16 @@ export class BirthdayDashboardView extends ItemView {
           this.renderListEntry(section, entry, true);
         }, entry.name);
 
-        if (this.plugin.settings.celebrationEffects) {
+        if (this.plugin.settings.celebrationEffects && !this.confettiShownDate) {
           const lastCard = section.lastElementChild;
           if (lastCard instanceof HTMLElement) {
             this.addConfetti(lastCard);
           }
         }
+      }
+
+      if (this.confettiShownDate !== todayStr) {
+        this.confettiShownDate = todayStr;
       }
     }
 
@@ -520,7 +535,12 @@ export class BirthdayDashboardView extends ItemView {
     this.isWriting = false;
     // Sync group dropdown with latest data
     this.filterBarApi?.updateGroups(this.birthdays);
-    this.render();
+    // Only re-render body to preserve filter bar state and CSS animations
+    if (this.contentEl) {
+      this.renderBody(this.contentEl);
+    } else {
+      this.render();
+    }
   }
 
   async onFileChanged(): Promise<void> {

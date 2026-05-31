@@ -12,6 +12,7 @@ export interface FilterBarOptions {
   entries: BirthdayEntry[];
   groupOrder: string[];
   onFilterChange: (state: FilterState) => void;
+  initialState?: FilterState;
 }
 
 /**
@@ -22,12 +23,12 @@ export function renderFilterBar(options: FilterBarOptions): {
   getState: () => FilterState;
   updateGroups: (entries: BirthdayEntry[]) => void;
 } {
-  const { container, entries, groupOrder, onFilterChange } = options;
+  const { container, entries, groupOrder, onFilterChange, initialState } = options;
 
   const state: FilterState = {
-    searchQuery: '',
-    selectedGroup: '',
-    monthFilter: '',
+    searchQuery: initialState?.searchQuery ?? '',
+    selectedGroup: initialState?.selectedGroup ?? '',
+    monthFilter: initialState?.monthFilter ?? '',
   };
 
   const bar = container.createDiv({ cls: 'birthday-filter-bar' });
@@ -40,6 +41,7 @@ export function renderFilterBar(options: FilterBarOptions): {
     cls: 'birthday-filter-search-input',
     attr: { type: 'text', placeholder: '搜索名字...' },
   });
+  if (state.searchQuery) searchInput.value = state.searchQuery;
   searchInput.addEventListener('input', () => {
     state.searchQuery = searchInput.value.trim();
     onFilterChange({ ...state });
@@ -102,8 +104,10 @@ export function renderFilterBar(options: FilterBarOptions): {
     return btn;
   }
 
-  createMonthBtn('本月', 'this');
-  createMonthBtn('下月', 'next');
+  const btnThis = createMonthBtn('本月', 'this');
+  const btnNext = createMonthBtn('下月', 'next');
+  if (state.monthFilter === 'this') btnThis.addClass('is-active');
+  if (state.monthFilter === 'next') btnNext.addClass('is-active');
 
   return {
     getState: () => ({ ...state }),

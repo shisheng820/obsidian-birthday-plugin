@@ -1882,11 +1882,12 @@ function renderCardPoker(opts) {
 // src/components/FilterBar.ts
 var import_obsidian7 = require("obsidian");
 function renderFilterBar(options) {
-  const { container, entries, groupOrder, onFilterChange } = options;
+  var _a, _b, _c;
+  const { container, entries, groupOrder, onFilterChange, initialState } = options;
   const state = {
-    searchQuery: "",
-    selectedGroup: "",
-    monthFilter: ""
+    searchQuery: (_a = initialState == null ? void 0 : initialState.searchQuery) != null ? _a : "",
+    selectedGroup: (_b = initialState == null ? void 0 : initialState.selectedGroup) != null ? _b : "",
+    monthFilter: (_c = initialState == null ? void 0 : initialState.monthFilter) != null ? _c : ""
   };
   const bar = container.createDiv({ cls: "birthday-filter-bar" });
   const searchWrapper = bar.createDiv({ cls: "birthday-filter-search" });
@@ -1896,6 +1897,8 @@ function renderFilterBar(options) {
     cls: "birthday-filter-search-input",
     attr: { type: "text", placeholder: "\u641C\u7D22\u540D\u5B57..." }
   });
+  if (state.searchQuery)
+    searchInput.value = state.searchQuery;
   searchInput.addEventListener("input", () => {
     state.searchQuery = searchInput.value.trim();
     onFilterChange({ ...state });
@@ -1948,8 +1951,12 @@ function renderFilterBar(options) {
     });
     return btn;
   }
-  createMonthBtn("\u672C\u6708", "this");
-  createMonthBtn("\u4E0B\u6708", "next");
+  const btnThis = createMonthBtn("\u672C\u6708", "this");
+  const btnNext = createMonthBtn("\u4E0B\u6708", "next");
+  if (state.monthFilter === "this")
+    btnThis.addClass("is-active");
+  if (state.monthFilter === "next")
+    btnNext.addClass("is-active");
   return {
     getState: () => ({ ...state }),
     updateGroups: populateGroups
@@ -2123,6 +2130,8 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
       monthFilter: ""
     };
     this.filterBarApi = null;
+    this.confettiShownDate = "";
+    this.contentEl = null;
     this.plugin = plugin;
     this.icon = "cake";
     this.viewMode = plugin.settings.viewMode;
@@ -2148,7 +2157,8 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
     containerEl.empty();
     containerEl.addClass("birthday-dashboard-container");
     this.renderHeader(containerEl);
-    const content = containerEl.createDiv({ cls: "birthday-dashboard-content" });
+    this.contentEl = containerEl.createDiv({ cls: "birthday-dashboard-content" });
+    const content = this.contentEl;
     this.renderFilterBar(content);
     this.renderBody(content);
     content.addEventListener("birthday-card-expand", (e) => {
@@ -2188,6 +2198,7 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
       container,
       entries: this.birthdays,
       groupOrder: this.plugin.settings.groupOrder,
+      initialState: this.filterState,
       onFilterChange: (state) => {
         this.filterState = state;
         this.renderBody(container);
@@ -2314,6 +2325,8 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
     }
     const sorted = sortByUpcomingBirthday(entries);
     const cardStyle = this.plugin.settings.cardStyle;
+    const now = /* @__PURE__ */ new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const todayEntries = [];
     const upcomingEntries = [];
     for (const entry of sorted) {
@@ -2347,13 +2360,16 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
             birthdays: this.birthdays
           });
         }, todayEntries[i].name);
-        if (this.plugin.settings.celebrationEffects) {
+        if (this.plugin.settings.celebrationEffects && !this.confettiShownDate) {
           const lastCard = grid.lastElementChild;
           if (lastCard instanceof HTMLElement) {
             this.addConfetti(lastCard);
           }
         }
       }
+    }
+    if (this.confettiShownDate !== todayStr) {
+      this.confettiShownDate = todayStr;
     }
     if (upcomingEntries.length > 0) {
       const section = container.createDiv({ cls: "birthday-section" });
@@ -2385,6 +2401,8 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
       return;
     }
     const sorted = sortByUpcomingBirthday(entries);
+    const now = /* @__PURE__ */ new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const todayEntries = [];
     const upcomingEntries = [];
     for (const entry of sorted) {
@@ -2404,12 +2422,15 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
         this.renderWithErrorBoundary(section, () => {
           this.renderListEntry(section, entry, true);
         }, entry.name);
-        if (this.plugin.settings.celebrationEffects) {
+        if (this.plugin.settings.celebrationEffects && !this.confettiShownDate) {
           const lastCard = section.lastElementChild;
           if (lastCard instanceof HTMLElement) {
             this.addConfetti(lastCard);
           }
         }
+      }
+      if (this.confettiShownDate !== todayStr) {
+        this.confettiShownDate = todayStr;
       }
     }
     if (upcomingEntries.length > 0) {
@@ -2538,7 +2559,11 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
     await this.plugin.writeBirthdaysToFile(this.birthdays);
     this.isWriting = false;
     (_a = this.filterBarApi) == null ? void 0 : _a.updateGroups(this.birthdays);
-    this.render();
+    if (this.contentEl) {
+      this.renderBody(this.contentEl);
+    } else {
+      this.render();
+    }
   }
   async onFileChanged() {
     if (this.isWriting)
