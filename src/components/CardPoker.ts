@@ -1,7 +1,7 @@
 import { setIcon, Notice } from 'obsidian';
 import type { App } from 'obsidian';
 import type { BirthdayEntry } from '../types';
-import { getDaysUntilNextBirthday, formatBirthdayDate, getAge } from '../utils';
+import { getDaysUntilNextBirthday, formatBirthdayDate, getAge, getZodiac, getConstellation, isMilestoneAge } from '../utils';
 import { renderGaugeSpeedometer } from './GaugeSpeedometer';
 import { BirthdayEditModal } from '../modal';
 
@@ -150,5 +150,25 @@ export function renderCardPoker(opts: CardPokerOptions): void {
       onUpdate(filtered);
       new Notice(`已删除 ${entry.name} 的生日记录`);
     });
+
+    // Zodiac and constellation
+    const zodiac = getZodiac(entry);
+    if (zodiac) {
+      const zodiacEl = details.createDiv({ cls: 'birthday-card-zodiac' });
+      zodiacEl.setText(zodiac);
+    }
+
+    const constellation = getConstellation(entry);
+    if (constellation) {
+      const consEl = details.createDiv({ cls: 'birthday-card-constellation' });
+      consEl.setText(constellation);
+    }
+  }
+
+  // Milestone badge
+  const milestone = isMilestoneAge(entry);
+  if (milestone !== null) {
+    const badge = card.createDiv({ cls: 'birthday-card-milestone' });
+    badge.setText(`🎯 ${milestone}岁`);
   }
 }
