@@ -8,6 +8,8 @@ import { renderCardMinimal } from './components/CardMinimal';
 import { renderCardPoker } from './components/CardPoker';
 import { renderFilterBar } from './components/FilterBar';
 import type { FilterState } from './components/FilterBar';
+import { renderMonthCalendar } from './components/MonthCalendar';
+import { renderYearHeatmap } from './components/YearHeatmap';
 import { BirthdayEditModal } from './modal';
 
 export class BirthdayDashboardView extends ItemView {
@@ -15,6 +17,8 @@ export class BirthdayDashboardView extends ItemView {
   private birthdays: BirthdayEntry[] = [];
   private isWriting = false;
   private viewMode: BirthdayPluginSettings['viewMode'] = 'card';
+  private calendarYear: number = new Date().getFullYear();
+  private calendarMonth: number = new Date().getMonth() + 1;
   private expandedCardId: string | null = null;
   private filterState: FilterState = {
     searchQuery: '',
@@ -139,14 +143,64 @@ export class BirthdayDashboardView extends ItemView {
     }
   }
 
-  private renderMonthView(_container: HTMLElement, _entries: BirthdayEntry[]): void {
-    const empty = _container.createDiv({ cls: 'birthday-empty-state' });
-    empty.createEl('p', { text: '月历视图开发中...' });
+  private renderMonthView(container: HTMLElement, entries: BirthdayEntry[]): void {
+    if (entries.length === 0) {
+      const empty = container.createDiv({ cls: 'birthday-empty-state' });
+      empty.createEl('p', { text: '还没有添加生日记录' });
+      return;
+    }
+
+    const mountPoint = container.createDiv({ cls: 'birthday-calendar-mount' });
+
+    const doRender = () => {
+      mountPoint.empty();
+      renderMonthCalendar({
+        container: mountPoint,
+        entries,
+        year: this.calendarYear,
+        month: this.calendarMonth,
+        onNavigate: (year, month) => {
+          this.calendarYear = year;
+          this.calendarMonth = month;
+          doRender();
+        },
+        onEntryClick: (entry) => {
+          const groups = this.birthdays.map((b) => b.group).filter(Boolean) as string[];
+          new BirthdayEditModal(this.app, (updated) => {
+            const idx = this.birthdays.findIndex((b) => b.id === updated.id);
+            if (idx !== -1) {
+              this.birthdays[idx] = updated;
+              this.writeAndRefresh();
+            }
+          }, entry, groups).open();
+        },
+      });
+    };
+
+    doRender();
   }
 
-  private renderYearView(_container: HTMLElement, _entries: BirthdayEntry[]): void {
-    const empty = _container.createDiv({ cls: 'birthday-empty-state' });
-    empty.createEl('p', { text: '年历视图开发中...' });
+  private renderYearView(container: HTMLElement, entries: BirthdayEntry[]): void {
+    if (entries.length === 0) {
+      const empty = container.createDiv({ cls: 'birthday-empty-state' });
+      empty.createEl('p', { text: '还没有添加生日记录' });
+      return;
+    }
+
+    const mountPoint = container.createDiv({ cls: 'birthday-calendar-mount' });
+
+    renderYearHeatmap({
+      container: mountPoint,
+      entries,
+      year: this.calendarYear,
+      onMonthClick: (month) => {
+        this.calendarMonth = month;
+        this.viewMode = 'month';
+        this.plugin.settings.viewMode = 'month';
+        this.plugin.saveSettings();
+        this.render();
+      },
+    });
   }
 
   private renderHeader(container: HTMLElement): void {
