@@ -1,6 +1,7 @@
 import { Plugin, Notice, addIcon, TFile, normalizePath } from 'obsidian';
 import { DEFAULT_SETTINGS, VIEW_TYPE_BIRTHDAY, DEFAULT_NOTIFICATION_STATE } from './types';
 import type { BirthdayPluginSettings, BirthdayEntry, NotificationState } from './types';
+import { getDaysUntilNextBirthday } from './utils';
 import { BirthdaySettingTab } from './settings';
 import { BirthdayDashboardView } from './views';
 
@@ -178,9 +179,18 @@ export default class BirthdayPlugin extends Plugin {
     );
 
     // Add ribbon icon to open dashboard
-    this.addRibbonIcon('cake', '生日倒计时', () => {
+    const ribbonEl = this.addRibbonIcon('cake', '生日倒计时', () => {
       this.activateView();
     });
+
+    // Create ribbon badge element on the parent container
+    if (ribbonEl.parentElement) {
+      this.ribbonBadgeEl = ribbonEl.parentElement.createEl('span', {
+        cls: 'birthday-ribbon-badge',
+        text: '',
+      });
+      this.ribbonBadgeEl.style.display = 'none';
+    }
 
     // Add settings tab
     this.addSettingTab(new BirthdaySettingTab(this.app, this));
@@ -203,11 +213,13 @@ export default class BirthdayPlugin extends Plugin {
 
     this.app.workspace.onLayoutReady(() => {
       this.initView();
+      this.checkAndNotify();
 
       // Refresh view every hour to keep countdowns accurate
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
+          this.checkAndNotify();
         }, 60 * 1000)
       );
     });
@@ -288,6 +300,91 @@ export default class BirthdayPlugin extends Plugin {
     const data = (await this.loadData()) || {};
     data.notificationState = this.notificationState;
     await this.saveData(data);
+  }
+
+  private async checkAndNotify(): Promise<void> {
+    const entries = await this.readBirthdaysFromFile();
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    // Find today's birthdays and upcoming birthdays within advance window
+    const todayEntries: BirthdayEntry[] = [];
+    const advanceEntries: { entry: BirthdayEntry; days: number }[] = [];
+
+    for (const entry of entries) {
+      const days = getDaysUntilNextBirthday(entry);
+      if (days === null) continue;
+
+      if (days === 0) {
+        todayEntries.push(entry);
+      } else if (this.settings.notificationAdvanceDays.length > 0) {
+        for (const advanceDay of this.settings.notificationAdvanceDays) {
+          if (advanceDay > 0 && days <= advanceDay) {
+            advanceEntries.push({ entry, days });
+            break;
+          }
+        }
+      }
+    }
+
+    // --- Channel 1: Obsidian Notice ---
+    if (todayEntries.length > 0 && this.notificationState.lastNotifiedDate !== todayStr) {
+      let noticeMsg: string;
+      if (todayEntries.length === 1) {
+        noticeMsg = `🎂 今天是${todayEntries[0].name}的生日！`;
+      } else {
+        const names = todayEntries.map((e) => e.name).join('、');
+        noticeMsg = `🎂 今天有${todayEntries.length}位朋友过生日：${names}`;
+      }
+      new Notice(noticeMsg, 8000);
+      this.notificationState.lastNotifiedDate = todayStr;
+      await this.saveNotificationState();
+    }
+
+    // --- Channel 2: OS Notification (desktop only) ---
+    if (this.settings.enableOSNotification && todayEntries.length > 0
+        && typeof Notification !== 'undefined') {
+      try {
+        if (Notification.permission === 'default') {
+          await Notification.requestPermission();
+        }
+        if (Notification.permission === 'granted') {
+          const title = '🎂 生日提醒';
+          const body = todayEntries.length === 1
+            ? `今天是${todayEntries[0].name}的生日！`
+            : `今天有${todayEntries.length}位朋友过生日`;
+          new Notification(title, { body, silent: false });
+        }
+      } catch (e) {
+        console.debug('[BirthdayPlugin] OS notification not available:', e);
+      }
+    }
+
+    // --- Channel 3: Advance reminders ---
+    for (const { entry, days } of advanceEntries) {
+      const lastDays = this.notificationState.lastAdvanceNotified[entry.id];
+      if (lastDays === days) continue;
+
+      new Notice(`⏰ 还有${days}天就是${entry.name}的生日了！`, 5000);
+      this.notificationState.lastAdvanceNotified[entry.id] = days;
+    }
+    if (advanceEntries.length > 0) {
+      await this.saveNotificationState();
+    }
+
+    // --- Ribbon badge ---
+    this.updateRibbonBadge(todayEntries.length);
+  }
+
+  private updateRibbonBadge(todayCount: number): void {
+    if (!this.ribbonBadgeEl) return;
+
+    if (this.settings.enableRibbonBadge && todayCount > 0) {
+      this.ribbonBadgeEl.setText(String(todayCount));
+      this.ribbonBadgeEl.style.display = '';
+    } else {
+      this.ribbonBadgeEl.style.display = 'none';
+    }
   }
 
   /**
