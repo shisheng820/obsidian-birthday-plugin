@@ -1111,3 +1111,263 @@
   color: var(--text-error);
   font-size: 13px;
 }
+
+/* ============================================= */
+/*  Month Calendar                               */
+/* ============================================= */
+.birthday-month-calendar {
+  width: 100%;
+}
+
+.birthday-month-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.birthday-month-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.birthday-month-nav-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.birthday-month-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.birthday-month-dow-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.birthday-month-dow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.birthday-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.birthday-month-cell {
+  min-height: 64px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.birthday-month-cell.empty {
+  background: transparent;
+  border: none;
+}
+
+.birthday-month-cell.is-today {
+  border-color: var(--interactive-accent);
+  border-width: 2px;
+}
+
+.birthday-month-day-num {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.birthday-month-name {
+  display: block;
+  font-size: 11px;
+  color: var(--text-accent);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+.birthday-month-name:hover {
+  text-decoration: underline;
+}
+
+.birthday-month-lunar-icon {
+  font-size: 10px;
+  margin-right: 1px;
+}
+
+.birthday-month-more {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ============================================= */
+/*  Year Heatmap                                 */
+/* ============================================= */
+.birthday-year-heatmap {
+  width: 100%;
+}
+
+.birthday-year-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.birthday-year-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.birthday-year-month-card {
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.birthday-year-month-card:hover {
+  background: var(--background-modifier-hover);
+}
+
+.birthday-year-month-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-normal);
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.birthday-year-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+}
+
+.birthday-year-mini-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--background-secondary);
+}
+
+.birthday-year-mini-cell.empty {
+  background: transparent;
+}
+
+.birthday-year-mini-cell.has-birthday.density-1 {
+  background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+}
+
+.birthday-year-mini-cell.has-birthday.density-2 {
+  background: color-mix(in srgb, var(--interactive-accent) 50%, transparent);
+}
+
+.birthday-year-mini-cell.has-birthday.density-4 {
+  background: color-mix(in srgb, var(--interactive-accent) 80%, transparent);
+}
+
+.birthday-year-month-count {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 4px;
+}
+
+/* ============================================= */
+/*  Card Enhancements (zodiac/constellation/milestone) */
+/* ============================================= */
+.birthday-card-zodiac,
+.birthday-card-constellation {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.birthday-card-milestone {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-orange);
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-orange) 15%, transparent);
+}
+
+/* ============================================= */
+/*  Modal Group Field                            */
+/* ============================================= */
+.birthday-modal-group-wrapper {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.birthday-modal-group-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.birthday-modal-custom-group {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+/* ============================================= */
+/*  View Toggle (4 modes)                        */
+/* ============================================= */
+.birthday-view-toggle {
+  display: flex;
+  gap: 2px;
+}
+
+.birthday-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.birthday-toggle-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.birthday-toggle-btn.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
