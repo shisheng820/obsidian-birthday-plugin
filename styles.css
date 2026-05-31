@@ -1093,3 +1093,21 @@
     opacity: 0;
   }
 }
+
+/* ============================================= */
+/*  Error Boundary                               */
+/* ============================================= */
+.birthday-card-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  border: 1px dashed var(--text-error);
+  border-radius: 8px;
+  min-height: 60px;
+}
+
+.birthday-card-error-text {
+  color: var(--text-error);
+  font-size: 13px;
+}

@@ -262,11 +262,24 @@ export default class BirthdayPlugin extends Plugin {
    * Replaces or creates the table under ## 生日记录 heading.
    */
   async writeBirthdaysToFile(entries: BirthdayEntry[]): Promise<void> {
+    // Validate and clean entries before writing
+    const cleanEntries = entries.filter((entry) => {
+      if (!entry.id || !entry.name || entry.name.trim().length === 0) {
+        console.warn('[BirthdayPlugin] Dropping invalid entry during write:', entry);
+        return false;
+      }
+      if (entry.month < 1 || entry.month > 12) {
+        console.warn('[BirthdayPlugin] Dropping entry with invalid month:', entry.name, entry.month);
+        return false;
+      }
+      return true;
+    });
+
     const path = this.settings.birthdayFilePath;
     const normalizedPath = normalizePath(path);
 
     try {
-      const newTable = generateBirthdayTable(entries);
+      const newTable = generateBirthdayTable(cleanEntries);
 
       const existingFile = this.app.vault.getAbstractFileByPath(normalizedPath);
 

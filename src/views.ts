@@ -236,15 +236,17 @@ export class BirthdayDashboardView extends ItemView {
 
       const grid = section.createDiv({ cls: 'birthday-cards-grid' });
       for (let i = 0; i < todayEntries.length; i++) {
-        renderCard({
-          app: this.app,
-          container: grid,
-          entry: todayEntries[i],
-          index: i,
-          expandedCardId: this.expandedCardId,
-          onUpdate,
-          birthdays: this.birthdays,
-        });
+        this.renderWithErrorBoundary(grid, () => {
+          renderCard({
+            app: this.app,
+            container: grid,
+            entry: todayEntries[i],
+            index: i,
+            expandedCardId: this.expandedCardId,
+            onUpdate,
+            birthdays: this.birthdays,
+          });
+        }, todayEntries[i].name);
 
         if (this.plugin.settings.celebrationEffects) {
           // Get the last child of the grid which is the card we just rendered
@@ -266,15 +268,17 @@ export class BirthdayDashboardView extends ItemView {
 
       const grid = section.createDiv({ cls: 'birthday-cards-grid' });
       for (let i = 0; i < upcomingEntries.length; i++) {
-        renderCard({
-          app: this.app,
-          container: grid,
-          entry: upcomingEntries[i],
-          index: todayEntries.length + i,
-          expandedCardId: this.expandedCardId,
-          onUpdate,
-          birthdays: this.birthdays,
-        });
+        this.renderWithErrorBoundary(grid, () => {
+          renderCard({
+            app: this.app,
+            container: grid,
+            entry: upcomingEntries[i],
+            index: todayEntries.length + i,
+            expandedCardId: this.expandedCardId,
+            onUpdate,
+            birthdays: this.birthdays,
+          });
+        }, upcomingEntries[i].name);
       }
     }
   }
@@ -308,7 +312,9 @@ export class BirthdayDashboardView extends ItemView {
       title.append(' 今天生日');
 
       for (const entry of todayEntries) {
-        this.renderListEntry(section, entry, true);
+        this.renderWithErrorBoundary(section, () => {
+          this.renderListEntry(section, entry, true);
+        }, entry.name);
 
         if (this.plugin.settings.celebrationEffects) {
           const lastCard = section.lastElementChild;
@@ -327,7 +333,9 @@ export class BirthdayDashboardView extends ItemView {
       });
 
       for (const entry of upcomingEntries) {
-        this.renderListEntry(section, entry, false);
+        this.renderWithErrorBoundary(section, () => {
+          this.renderListEntry(section, entry, false);
+        }, entry.name);
       }
     }
   }
@@ -427,7 +435,32 @@ export class BirthdayDashboardView extends ItemView {
     }
   }
 
+  private renderWithErrorBoundary(
+    container: HTMLElement,
+    renderFn: () => void,
+    entryName: string,
+  ): void {
+    try {
+      renderFn();
+    } catch (e) {
+      console.error(`[BirthdayPlugin] Failed to render card for ${entryName}:`, e);
+      const errorCard = container.createDiv({ cls: 'birthday-card birthday-card-error' });
+      errorCard.createEl('span', { text: `⚠️ ${entryName} 加载失败`, cls: 'birthday-card-error-text' });
+    }
+  }
+
   private async writeAndRefresh(): Promise<void> {
+    // Check for potential duplicates (soft warning only)
+    const seen = new Map<string, BirthdayEntry>();
+    for (const entry of this.birthdays) {
+      const key = `${entry.name}|${entry.month}|${entry.day}|${entry.calendarType}`;
+      const existing = seen.get(key);
+      if (existing && existing.id !== entry.id) {
+        console.warn(`[BirthdayPlugin] Possible duplicate: ${entry.name} appears multiple times`);
+      }
+      seen.set(key, entry);
+    }
+
     this.isWriting = true;
     await this.plugin.writeBirthdaysToFile(this.birthdays);
     this.isWriting = false;
