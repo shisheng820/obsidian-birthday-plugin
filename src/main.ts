@@ -64,7 +64,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         continue;
       }
 
-      const cols = line.split('|').map((c) => c.trim()).filter((c) => c.length > 0);
+      const cols = line.split('|').map((c) => c.trim()).slice(1, -1);
       if (cols.length < 3) continue;
 
       const name = cols[0];

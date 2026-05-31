@@ -175,6 +175,8 @@ export class BirthdayEditModal extends Modal {
       calendarType: this.datePickerResult.calendarType,
       notes,
       createdAt: this.entry?.createdAt ?? Date.now(),
+      pinned: this.entry?.pinned,
+      pinOrder: this.entry?.pinOrder,
       group: group || undefined,
     };
 
