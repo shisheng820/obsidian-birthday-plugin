@@ -210,3 +210,120 @@ export function getDaysInMonth(year: number, month: number): number {
 export function getYearProgress(days: number): number {
   return Math.max(0, Math.min(1, 1 - days / 365));
 }
+
+/**
+ * Chinese zodiac animals. Index: (year - 4) % 12
+ */
+const ZODIAC_ANIMALS = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+const ZODIAC_EMOJIS = ['🐭', '🐮', '🐯', '🐰', '🐲', '🐍', '🐴', '🐑', '🐵', '🐔', '🐶', '🐷'];
+
+/**
+ * Get Chinese zodiac animal for a birth year. Returns null if no birthYear.
+ */
+export function getZodiac(entry: BirthdayEntry): string | null {
+  if (!entry.birthYear) return null;
+  const idx = ((entry.birthYear - 4) % 12 + 12) % 12;
+  return `${ZODIAC_EMOJIS[idx]} 属${ZODIAC_ANIMALS[idx]}`;
+}
+
+/**
+ * Constellation definitions using standard tropical zodiac date ranges.
+ */
+const CONSTELLATIONS: { name: string; emoji: string; startM: number; startD: number; endM: number; endD: number }[] = [
+  { name: '水瓶', emoji: '♒', startM: 1, startD: 20, endM: 2, endD: 18 },
+  { name: '双鱼', emoji: '♓', startM: 2, startD: 19, endM: 3, endD: 20 },
+  { name: '白羊', emoji: '♈', startM: 3, startD: 21, endM: 4, endD: 19 },
+  { name: '金牛', emoji: '♉', startM: 4, startD: 20, endM: 5, endD: 20 },
+  { name: '双子', emoji: '♊', startM: 5, startD: 21, endM: 6, endD: 21 },
+  { name: '巨蟹', emoji: '♋', startM: 6, startD: 22, endM: 7, endD: 22 },
+  { name: '狮子', emoji: '♌', startM: 7, startD: 23, endM: 8, endD: 22 },
+  { name: '处女', emoji: '♍', startM: 8, startD: 23, endM: 9, endD: 22 },
+  { name: '天秤', emoji: '♎', startM: 9, startD: 23, endM: 10, endD: 23 },
+  { name: '天蝎', emoji: '♏', startM: 10, startD: 24, endM: 11, endD: 22 },
+  { name: '射手', emoji: '♐', startM: 11, startD: 23, endM: 12, endD: 21 },
+  { name: '摩羯', emoji: '♑', startM: 12, startD: 22, endM: 1, endD: 19 },
+];
+
+/**
+ * Get constellation (zodiac sign) for a birthday entry.
+ * For lunar entries, converts to Gregorian first.
+ */
+export function getConstellation(entry: BirthdayEntry): string | null {
+  let m = entry.month;
+  let d = entry.day;
+
+  if (entry.calendarType !== 'gregorian') {
+    try {
+      const year = entry.birthYear || 2000;
+      const result = toGregorian({ year, month: m, day: d });
+      m = result.date.getUTCMonth() + 1;
+      d = result.date.getUTCDate();
+    } catch {
+      return null;
+    }
+  }
+
+  for (const c of CONSTELLATIONS) {
+    // Handle 摩羯 (spans year boundary: 12.22 - 1.19)
+    if (c.startM === 12 && c.endM === 1) {
+      if ((m === 12 && d >= c.startD) || (m === 1 && d <= c.endD)) {
+        return `${c.emoji} ${c.name}座`;
+      }
+    } else {
+      if ((m === c.startM && d >= c.startD) || (m === c.endM && d <= c.endD)) {
+        return `${c.emoji} ${c.name}座`;
+      }
+    }
+  }
+
+  return null;
+}
+
+/** Ages considered milestones. */
+const MILESTONE_AGES = new Set([18, 20, 30, 40, 50, 60, 66, 70, 77, 80, 88, 90, 99, 100]);
+
+/**
+ * Check if the upcoming birthday is a milestone age.
+ * Returns the milestone age number, or null.
+ */
+export function isMilestoneAge(entry: BirthdayEntry): number | null {
+  const age = getAge(entry);
+  return age !== null && MILESTONE_AGES.has(age) ? age : null;
+}
+
+/**
+ * Validate a single birthday entry. Returns array of warning messages (empty = valid).
+ */
+export function validateEntry(entry: BirthdayEntry): string[] {
+  const warnings: string[] = [];
+
+  if (!entry.name || entry.name.trim().length === 0) {
+    warnings.push('缺少姓名');
+  }
+  if (entry.month < 1 || entry.month > 12) {
+    warnings.push('月份无效');
+  }
+  const maxDay = entry.calendarType === 'gregorian' ? 31 : 30;
+  if (entry.day < 1 || entry.day > maxDay) {
+    warnings.push('日期无效');
+  }
+  if (entry.birthYear !== undefined && (entry.birthYear < 1900 || entry.birthYear > new Date().getFullYear())) {
+    warnings.push('出生年份无效');
+  }
+
+  return warnings;
+}
+
+/**
+ * Check for duplicate entries: same name, month, day, and calendarType.
+ * Returns the first matching entry, or null.
+ */
+export function findDuplicateEntry(entries: BirthdayEntry[], target: BirthdayEntry): BirthdayEntry | null {
+  return entries.find((e) =>
+    e.id !== target.id &&
+    e.name === target.name &&
+    e.month === target.month &&
+    e.day === target.day &&
+    e.calendarType === target.calendarType
+  ) || null;
+}
