@@ -88,13 +88,14 @@ export function renderCardMinimal(opts: CardMinimalOptions): void {
     editBtn.append(' 编辑');
     editBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      const groups = birthdays.map((b) => b.group).filter(Boolean) as string[];
       new BirthdayEditModal(app, (updated) => {
         const idx = birthdays.findIndex((b) => b.id === updated.id);
         if (idx !== -1) {
           birthdays[idx] = updated;
           onUpdate([...birthdays]);
         }
-      }, entry).open();
+      }, entry, groups).open();
     });
 
     const pinBtn = actionRow.createEl('button', {

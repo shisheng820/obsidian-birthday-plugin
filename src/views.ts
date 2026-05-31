@@ -115,10 +115,11 @@ export class BirthdayDashboardView extends ItemView {
     setIcon(addBtn, 'plus');
     addBtn.append(' 添加');
     addBtn.addEventListener('click', () => {
+      const groups = this.birthdays.map((b) => b.group).filter(Boolean) as string[];
       new BirthdayEditModal(this.app, (entry) => {
         this.birthdays.push(entry);
         this.writeAndRefresh();
-      }).open();
+      }, undefined, groups).open();
     });
   }
 
@@ -271,13 +272,14 @@ export class BirthdayDashboardView extends ItemView {
     editBtn.setAttribute('aria-label', '编辑');
     editBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      const groups = this.birthdays.map((b) => b.group).filter(Boolean) as string[];
       new BirthdayEditModal(this.app, (updated) => {
         const idx = this.birthdays.findIndex((b) => b.id === updated.id);
         if (idx !== -1) {
           this.birthdays[idx] = updated;
           this.writeAndRefresh();
         }
-      }, entry).open();
+      }, entry, groups).open();
     });
 
     const delBtn = actions.createEl('button', { cls: 'birthday-action-btn delete' });

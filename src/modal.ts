@@ -10,20 +10,25 @@ import { renderDatePicker, type DatePickerResult } from './components/DatePicker
 export class BirthdayEditModal extends Modal {
   private entry?: BirthdayEntry;
   private onSave: (entry: BirthdayEntry) => void;
+  private existingGroups: string[];
 
   private nameEl: HTMLInputElement;
   private birthYearEl: HTMLInputElement;
   private notesEl: HTMLTextAreaElement;
   private datePickerResult: DatePickerResult | null = null;
+  private groupEl: HTMLSelectElement;
+  private customGroupEl: HTMLInputElement;
 
   constructor(
     app: App,
     onSave: (entry: BirthdayEntry) => void,
-    entry?: BirthdayEntry
+    entry?: BirthdayEntry,
+    existingGroups?: string[],
   ) {
     super(app);
     this.entry = entry;
     this.onSave = onSave;
+    this.existingGroups = existingGroups || [];
   }
 
   onOpen(): void {
@@ -44,6 +49,48 @@ export class BirthdayEditModal extends Modal {
       onChange: (result) => {
         this.datePickerResult = result;
       },
+    });
+
+    // Group (dropdown + custom input)
+    const groupWrapper = formEl.createDiv({ cls: 'birthday-modal-group-wrapper' });
+    groupWrapper.createEl('label', { text: '分组（可选）', cls: 'setting-item-name' });
+
+    const groupRow = groupWrapper.createDiv({ cls: 'birthday-modal-group-row' });
+    this.groupEl = groupRow.createEl('select', { cls: 'dropdown' });
+    this.groupEl.createEl('option', { text: '无分组', attr: { value: '' } });
+
+    // Add existing groups
+    const seen = new Set<string>();
+    for (const g of this.existingGroups) {
+      if (g && !seen.has(g)) {
+        seen.add(g);
+        this.groupEl.createEl('option', { text: g, attr: { value: g } });
+      }
+    }
+    this.groupEl.createEl('option', { text: '+ 自定义...', attr: { value: '__custom__' } });
+
+    this.customGroupEl = groupRow.createEl('input', {
+      cls: 'birthday-modal-custom-group',
+      attr: { type: 'text', placeholder: '输入自定义分组' },
+    });
+    this.customGroupEl.style.display = 'none';
+
+    // Set initial value
+    const currentGroup = this.entry?.group || '';
+    if (currentGroup && !seen.has(currentGroup)) {
+      // Current group not in existing list, add it before "__custom__"
+      const opt = this.groupEl.createEl('option', { text: currentGroup, attr: { value: currentGroup } });
+      this.groupEl.insertBefore(opt, this.groupEl.lastElementChild);
+    }
+    this.groupEl.value = currentGroup || '';
+
+    this.groupEl.addEventListener('change', () => {
+      if (this.groupEl.value === '__custom__') {
+        this.customGroupEl.style.display = '';
+        this.customGroupEl.focus();
+      } else {
+        this.customGroupEl.style.display = 'none';
+      }
     });
 
     // Name
@@ -111,6 +158,14 @@ export class BirthdayEditModal extends Modal {
       return;
     }
 
+    // Read group: use custom input if visible, otherwise dropdown value
+    let group = '';
+    if (this.groupEl.value === '__custom__') {
+      group = this.customGroupEl.value.trim();
+    } else {
+      group = this.groupEl.value;
+    }
+
     const entry: BirthdayEntry = {
       id: this.entry?.id ?? generateId(),
       name,
@@ -120,6 +175,7 @@ export class BirthdayEditModal extends Modal {
       calendarType: this.datePickerResult.calendarType,
       notes,
       createdAt: this.entry?.createdAt ?? Date.now(),
+      group: group || undefined,
     };
 
     this.onSave(entry);
