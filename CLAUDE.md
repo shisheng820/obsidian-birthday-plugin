@@ -13,7 +13,7 @@ There are no tests or linter configured.
 
 ## Architecture
 
-This is an **Obsidian plugin** (v2.3.1) that tracks friends' birthdays with a countdown dashboard. Supports Gregorian and Lunar (including leap month) calendars, notifications, grouping/filtering, calendar views, and zodiac/constellation indicators. Targets Obsidian v0.15.0+, ES2018. Builds to a single CommonJS bundle (`main.js`) via esbuild.
+This is an **Obsidian plugin** (v2.3.3) that tracks friends' birthdays with a countdown dashboard. Supports Gregorian and Lunar (including leap month) calendars, notifications, grouping/filtering, calendar views, and zodiac/constellation indicators. Targets Obsidian v0.15.0+, ES2018. Builds to a single CommonJS bundle (`main.js`) via esbuild.
 
 ### Data flow
 
