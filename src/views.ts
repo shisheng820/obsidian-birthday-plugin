@@ -518,6 +518,8 @@ export class BirthdayDashboardView extends ItemView {
     this.isWriting = true;
     await this.plugin.writeBirthdaysToFile(this.birthdays);
     this.isWriting = false;
+    // Sync group dropdown with latest data
+    this.filterBarApi?.updateGroups(this.birthdays);
     this.render();
   }
 

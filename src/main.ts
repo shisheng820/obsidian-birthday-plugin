@@ -37,6 +37,16 @@ function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
 }
 
+/** Replace pipe chars in a cell to avoid breaking markdown table columns. */
+function escapeCell(s: string): string {
+  return s.replace(/\|/g, '｜');
+}
+
+/** Restore full-width pipes back to ASCII pipes. */
+function unescapeCell(s: string): string {
+  return s.replace(/｜/g, '|');
+}
+
 /**
  * Parse a markdown table section into birthday entries.
  * Expects format:
@@ -67,7 +77,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
       const cols = line.split('|').map((c) => c.trim()).slice(1, -1);
       if (cols.length < 3) continue;
 
-      const name = cols[0];
+      const name = unescapeCell(cols[0]);
       const month = parseInt(cols[1]);
       const day = parseInt(cols[2]);
       if (!name || isNaN(month) || isNaN(day)) continue;
@@ -98,7 +108,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
         console.warn(`[BirthdayPlugin] Invalid birthYear "${cols[4]}" for "${name}", cleared`);
       }
 
-      const notes = cols[5] || '';
+      const notes = cols[5] ? unescapeCell(cols[5]) : '';
       const pinned = cols[6]?.trim().toLowerCase() === 'yes' ? true : undefined;
       const pinOrderRaw = cols[7] ? parseInt(cols[7]) : undefined;
       const pinOrder = (pinOrderRaw !== undefined && !isNaN(pinOrderRaw)) ? pinOrderRaw : undefined;
@@ -107,7 +117,7 @@ function parseBirthdayTable(content: string): BirthdayEntry[] {
       }
 
       // v2.2: parse group from column 9 (index 8)
-      const group = cols[8] || undefined;
+      const group = cols[8] ? unescapeCell(cols[8]) : undefined;
 
       entries.push({
         id: generateId(),
@@ -144,7 +154,7 @@ function generateBirthdayTable(entries: BirthdayEntry[]): string {
     const yearStr = entry.birthYear ? String(entry.birthYear) : '';
     const notes = entry.notes || '';
     const group = entry.group || '';
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? 'yes' : ''} | ${entry.pinOrder ?? ''} | ${group} |`);
+    lines.push(`| ${escapeCell(entry.name)} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${escapeCell(notes)} | ${entry.pinned ? 'yes' : ''} | ${entry.pinOrder ?? ''} | ${escapeCell(group)} |`);
   }
 
   return lines.join('\n');
@@ -155,6 +165,7 @@ export default class BirthdayPlugin extends Plugin {
   private view: BirthdayDashboardView | null = null;
   private notificationState: NotificationState = DEFAULT_NOTIFICATION_STATE;
   private ribbonBadgeEl: HTMLElement | null = null;
+  private _cachedEntries: BirthdayEntry[] = [];
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -212,15 +223,15 @@ export default class BirthdayPlugin extends Plugin {
       })
     );
 
-    this.app.workspace.onLayoutReady(() => {
+    this.app.workspace.onLayoutReady(async () => {
       this.initView();
+      this._cachedEntries = await this.readBirthdaysFromFile();
       this.checkAndNotify();
 
       // Refresh view every hour to keep countdowns accurate
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
-          this.checkAndNotify();
         }, 60 * 1000)
       );
     });
@@ -316,16 +327,12 @@ export default class BirthdayPlugin extends Plugin {
     await this.saveData(data);
   }
 
-  private async checkAndNotify(): Promise<void> {
-    const entries = await this.readBirthdaysFromFile();
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
-    // Find today's birthdays and upcoming birthdays within advance window
+  async checkAndNotify(entries?: BirthdayEntry[]): Promise<void> {
     const todayEntries: BirthdayEntry[] = [];
     const advanceEntries: { entry: BirthdayEntry; days: number }[] = [];
 
-    for (const entry of entries) {
+    const source = entries ?? this._cachedEntries ?? [];
+    for (const entry of source) {
       const days = getDaysUntilNextBirthday(entry);
       if (days === null) continue;
 
@@ -341,7 +348,10 @@ export default class BirthdayPlugin extends Plugin {
       }
     }
 
-        // --- Channel 1: Obsidian Notice ---
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    // --- Channel 1: Obsidian Notice ---
     if (todayEntries.length > 0 && this.notificationState.lastNotifiedDate !== todayStr) {
       let noticeMsg: string;
       if (todayEntries.length === 1) {
@@ -372,10 +382,10 @@ export default class BirthdayPlugin extends Plugin {
       }
 
       this.notificationState.lastNotifiedDate = todayStr;
-      await this.saveNotificationState();
+      this.saveNotificationState();
     }
 
-// --- Channel 3: Advance reminders ---
+    // --- Channel 3: Advance reminders ---
     for (const { entry, days } of advanceEntries) {
       const lastDays = this.notificationState.lastAdvanceNotified[entry.id];
       if (lastDays === days) continue;
@@ -384,7 +394,7 @@ export default class BirthdayPlugin extends Plugin {
       this.notificationState.lastAdvanceNotified[entry.id] = days;
     }
     if (advanceEntries.length > 0) {
-      await this.saveNotificationState();
+      this.saveNotificationState();
     }
 
     // --- Ribbon badge ---
@@ -446,5 +456,7 @@ export default class BirthdayPlugin extends Plugin {
     if (this.view) {
       await this.view.onFileChanged();
     }
+    this._cachedEntries = await this.readBirthdaysFromFile();
+    this.checkAndNotify();
   }
 }

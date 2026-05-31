@@ -2524,6 +2524,7 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
     }
   }
   async writeAndRefresh() {
+    var _a;
     const seen = /* @__PURE__ */ new Map();
     for (const entry of this.birthdays) {
       const key = `${entry.name}|${entry.month}|${entry.day}|${entry.calendarType}`;
@@ -2536,6 +2537,7 @@ var BirthdayDashboardView = class extends import_obsidian9.ItemView {
     this.isWriting = true;
     await this.plugin.writeBirthdaysToFile(this.birthdays);
     this.isWriting = false;
+    (_a = this.filterBarApi) == null ? void 0 : _a.updateGroups(this.birthdays);
     this.render();
   }
   async onFileChanged() {
@@ -2591,6 +2593,12 @@ var GRID_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
 function generateId2() {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
 }
+function escapeCell(s) {
+  return s.replace(/\|/g, "\uFF5C");
+}
+function unescapeCell(s) {
+  return s.replace(/｜/g, "|");
+}
 function parseBirthdayTable(content) {
   var _a;
   const lines = content.split("\n");
@@ -2611,7 +2619,7 @@ function parseBirthdayTable(content) {
       const cols = line.split("|").map((c) => c.trim()).slice(1, -1);
       if (cols.length < 3)
         continue;
-      const name = cols[0];
+      const name = unescapeCell(cols[0]);
       const month = parseInt(cols[1]);
       const day = parseInt(cols[2]);
       if (!name || isNaN(month) || isNaN(day))
@@ -2637,14 +2645,14 @@ function parseBirthdayTable(content) {
       if (birthYearRaw !== void 0 && birthYear === void 0) {
         console.warn(`[BirthdayPlugin] Invalid birthYear "${cols[4]}" for "${name}", cleared`);
       }
-      const notes = cols[5] || "";
+      const notes = cols[5] ? unescapeCell(cols[5]) : "";
       const pinned = ((_a = cols[6]) == null ? void 0 : _a.trim().toLowerCase()) === "yes" ? true : void 0;
       const pinOrderRaw = cols[7] ? parseInt(cols[7]) : void 0;
       const pinOrder = pinOrderRaw !== void 0 && !isNaN(pinOrderRaw) ? pinOrderRaw : void 0;
       if (cols[7] && pinOrder === void 0) {
         console.warn(`[BirthdayPlugin] Invalid pinOrder "${cols[7]}" for "${name}", cleared`);
       }
-      const group = cols[8] || void 0;
+      const group = cols[8] ? unescapeCell(cols[8]) : void 0;
       entries.push({
         id: generateId2(),
         name,
@@ -2678,7 +2686,7 @@ function generateBirthdayTable(entries) {
     const yearStr = entry.birthYear ? String(entry.birthYear) : "";
     const notes = entry.notes || "";
     const group = entry.group || "";
-    lines.push(`| ${entry.name} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${notes} | ${entry.pinned ? "yes" : ""} | ${(_a = entry.pinOrder) != null ? _a : ""} | ${group} |`);
+    lines.push(`| ${escapeCell(entry.name)} | ${entry.month} | ${entry.day} | ${typeLabel} | ${yearStr} | ${escapeCell(notes)} | ${entry.pinned ? "yes" : ""} | ${(_a = entry.pinOrder) != null ? _a : ""} | ${escapeCell(group)} |`);
   }
   return lines.join("\n");
 }
@@ -2688,6 +2696,7 @@ var BirthdayPlugin = class extends import_obsidian10.Plugin {
     this.view = null;
     this.notificationState = DEFAULT_NOTIFICATION_STATE;
     this.ribbonBadgeEl = null;
+    this._cachedEntries = [];
   }
   async onload() {
     await this.loadSettings();
@@ -2728,13 +2737,13 @@ var BirthdayPlugin = class extends import_obsidian10.Plugin {
         }
       })
     );
-    this.app.workspace.onLayoutReady(() => {
+    this.app.workspace.onLayoutReady(async () => {
       this.initView();
+      this._cachedEntries = await this.readBirthdaysFromFile();
       this.checkAndNotify();
       this.registerInterval(
         window.setInterval(() => {
           this.refreshView();
-          this.checkAndNotify();
         }, 60 * 1e3)
       );
     });
@@ -2822,13 +2831,12 @@ ${newTable}
     data.notificationState = this.notificationState;
     await this.saveData(data);
   }
-  async checkAndNotify() {
-    const entries = await this.readBirthdaysFromFile();
-    const today = /* @__PURE__ */ new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  async checkAndNotify(entries) {
+    var _a;
     const todayEntries = [];
     const advanceEntries = [];
-    for (const entry of entries) {
+    const source = (_a = entries != null ? entries : this._cachedEntries) != null ? _a : [];
+    for (const entry of source) {
       const days = getDaysUntilNextBirthday(entry);
       if (days === null)
         continue;
@@ -2843,6 +2851,8 @@ ${newTable}
         }
       }
     }
+    const today = /* @__PURE__ */ new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     if (todayEntries.length > 0 && this.notificationState.lastNotifiedDate !== todayStr) {
       let noticeMsg;
       if (todayEntries.length === 1) {
@@ -2867,7 +2877,7 @@ ${newTable}
         }
       }
       this.notificationState.lastNotifiedDate = todayStr;
-      await this.saveNotificationState();
+      this.saveNotificationState();
     }
     for (const { entry, days } of advanceEntries) {
       const lastDays = this.notificationState.lastAdvanceNotified[entry.id];
@@ -2877,7 +2887,7 @@ ${newTable}
       this.notificationState.lastAdvanceNotified[entry.id] = days;
     }
     if (advanceEntries.length > 0) {
-      await this.saveNotificationState();
+      this.saveNotificationState();
     }
     this.updateRibbonBadge(todayEntries.length);
   }
@@ -2931,5 +2941,7 @@ ${newTable}
     if (this.view) {
       await this.view.onFileChanged();
     }
+    this._cachedEntries = await this.readBirthdaysFromFile();
+    this.checkAndNotify();
   }
 };
