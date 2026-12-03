@@ -735,7 +735,11 @@ function getDaysUntilNextBirthday(entry) {
     }
   } else {
     try {
-      const thisYear = today.getFullYear();
+      const thisYear = toLunar({
+        year: today.getUTCFullYear(),
+        month: today.getUTCMonth() + 1,
+        day: today.getUTCDate()
+      }).lunar.year;
       const result = toGregorian({ year: thisYear, month: entry.month, day: entry.day });
       targetDate = new Date(
         Date.UTC(result.date.getUTCFullYear(), result.date.getUTCMonth(), result.date.getUTCDate())

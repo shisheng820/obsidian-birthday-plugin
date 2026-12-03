@@ -1,4 +1,4 @@
-import { toGregorian } from 'lunar';
+import { toGregorian, toLunar } from 'lunar';
 import type { BirthdayEntry } from './types';
 
 /**
@@ -22,7 +22,10 @@ export function getDaysUntilNextBirthday(entry: BirthdayEntry): number | null {
   } else {
     // Lunar calendar: convert this year's lunar date to solar
     try {
-      const thisYear = today.getFullYear();
+      // Before Lunar New Year, the current lunar year is still the previous Gregorian year.
+      const thisYear = toLunar({
+        year: today.getUTCFullYear(), month: today.getUTCMonth() + 1, day: today.getUTCDate(),
+      }).lunar.year;
       const result = toGregorian({ year: thisYear, month: entry.month, day: entry.day });
       // result.date is UTC, so use getUTCFullYear/getUTCMonth/getUTCDate
       targetDate = new Date(
